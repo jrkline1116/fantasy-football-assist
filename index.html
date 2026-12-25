@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Fantasy Football Assist: Six Free Fantasy Football Tools</title>
+<link rel="canonical" href="https://fantasyfootballassist.com/">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site.css?v=1">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Fantasy Football Assist", "url": "https://fantasyfootballassist.com/"}</script>
+<meta name="description" content="Six free fantasy football tools: injury alerts, defense streaming, RB handcuffs, game weather, points to win and league history. Use them without an account, or link your league.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e151d);--soft:light-dark(#eef3ee,#16202b);--ink:light-dark(#15202b,#e5ecf2);--mute:light-dark(#4d5a67,#a3b0bd);--line:light-dark(#cfd8d2,#2f3d4b);--brand:light-dark(#1f4e8c,#7fafe6);--on:light-dark(#fff,#0e151d);--good:light-dark(#1d7048,#4fbf86);--grass:light-dark(#1f6a41,#123f28);--cond:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Barlow,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}.in{max-width:1120px;margin:auto}
+h1,h2,h3{font-family:var(--cond);line-height:1.05;margin:0;text-wrap:balance}h2{font-size:clamp(32px,5vw,44px)}h3{font-size:28px}p{margin:10px 0;max-width:62ch}
+.band a{color:var(--brand)}:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.btn,.band a.btn{display:inline-flex;align-items:center;min-height:46px;padding:8px 20px;border-radius:8px;background:var(--brand);color:var(--on);font-weight:700;text-decoration:none}
+.btn.off{background:none;color:var(--mute);border:1.5px dashed var(--mute)}
+.small{font-size:14px;color:var(--mute)}
+.ffa-foot{margin-top:0}
+.hero{background:var(--grass);color:#fff;position:relative;overflow:hidden}
+.hero>svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .in{position:relative;display:grid;gap:28px}
+.hero h1{font-size:clamp(42px,8vw,68px);max-width:12ch}.hero p{font-size:19px;max-width:40ch}
+.hero a.btn{background:#fff;color:#15202b}.hero a.alt{color:#fff;font-weight:600;display:inline-flex;min-height:46px;align-items:center;margin-left:16px}
+.hero a:focus-visible{outline-color:#fff}
+.phone{background:#15202b;border-radius:26px;padding:20px 14px;display:grid;gap:10px;align-self:center}
+.note{background:#fff;color:#15202b;border-radius:14px;padding:11px 14px;font-size:15px;line-height:1.35}.note b{display:block}.note i{font-style:normal;float:right;color:#5a6774;font-size:13px}
+.phone .small{color:#c5d0da;margin:0;text-align:center}
+@media(min-width:680px){.hero .in{grid-template-columns:1.1fr 1fr}}
+.tool{display:grid;gap:16px 48px;padding:32px 0;border-top:1px solid var(--line)}.tool:first-of-type{margin-top:24px}
+.tool .btn{margin-top:6px}.tool p b{color:var(--good)}
+.pic{background:var(--soft);border-radius:12px;padding:18px;align-self:center;font-size:15px}
+.pic .small{margin:12px 0 0}
+.r{display:grid;grid-template-columns:84px 1fr 46px;gap:10px;align-items:center;margin:8px 0;font-weight:600}.r span:last-child{text-align:right}
+.bar{height:20px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
+.g{display:grid;grid-template-columns:52px repeat(3,1fr);gap:4px;text-align:center;font-weight:600}.g>*{padding:9px 2px;border-radius:4px}.g .h{padding:2px;font-size:13.5px;color:var(--mute)}
+.a{background:#1b7a40;color:#fff}.b{background:#d9dfe3;color:#15202b}.c{background:#b3261e;color:#fff}
+.tk{opacity:.45;text-decoration:line-through}
+@media(min-width:720px){.tool{grid-template-columns:1.15fr 1fr}}
+.wxs{display:grid;grid-template-columns:1fr auto auto auto;gap:8px 14px;align-items:center}.wxs .a,.wxs .b,.wxs .c{padding:4px 10px;border-radius:4px;text-align:center;font-weight:600}
+#link{background:var(--soft)}
+.ways{display:grid;gap:0 40px;margin-top:20px}.ways div{border-top:3px solid var(--brand);padding:14px 0 20px}
+@media(min-width:720px){.ways{grid-template-columns:repeat(3,1fr)}}
+#extension{display:grid;gap:24px 56px;margin-top:28px}@media(min-width:720px){#extension{grid-template-columns:1fr 1.2fr}}
+ol{margin:0;padding-left:26px}ol li{padding:0 0 18px 8px}ol li::marker{font:700 24px var(--cond);color:var(--brand)}ol b{display:block;font-size:18px}
+details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:48px}details p{margin-top:0}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="ffa-head"><a class="ffa-logo" href="./"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="https://fantasyinjuryassist.com/">Injury</a><a href="defense/">Defense</a><a href="handcuffs/">Handcuff</a><a href="weather/">Weather</a><a href="./#points-to-win">Points to Win</a><a href="https://fantasyleaguehistoryassist.com/">League History</a><a href="guides/">Guides</a></nav></header>
+<section class="hero band">
+ <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 600" aria-hidden="true"><g fill="#fff" opacity=".045"><path d="M0 0h200v600H0zM400 0h200v600H400zM800 0h200v600H800z"/></g><g stroke="#fff" opacity=".2" stroke-width="4"><path d="M200 0v600M400 0v600M600 0v600M800 0v600M1000 0v600"/><path stroke-dasharray="4 36" stroke-width="18" d="M0 205h1200M0 395h1200"/></g></svg>
+ <div class="in"><div>
+  <h1>Six free tools for your fantasy season</h1>
+  <p>Injury alerts, defenses to stream, handcuffs, game weather, live scoring targets and your league's full history. Use what you need. Linking your league is optional.</p>
+  <a class="btn" href="#tools">See the tools</a><a class="alt" href="#link">Link your league</a>
+ </div>
+ <div class="phone" role="group" aria-label="Sample alerts">
+  <div class="note"><i>8:52 PM</i><b>Walker hit 14.2</b>You lead Main League by 0.2 (unofficial)</div>
+  <div class="note"><i>11:32 AM</i><b>Burrow: Questionable → Out</b>Chase downgrade. Consider benching.</div>
+  <div class="note"><i>Tue 8:00 AM</i><b>Weekly waiver report</b>1 starter out. Backup available.</div>
+  <p class="small">Sample alerts</p>
+ </div></div>
+</section>
+
+<section class="band" id="tools"><div class="in">
+ <h2>Pick a tool</h2>
+ <article class="tool"><div><h3>Injury Assist</h3>
+  <p>Get an alert when your players, or the players they depend on, are ruled out or cleared. If your receiver's quarterback goes down, you hear about it.</p>
+  <p><b>With a linked league:</b> your roster fills in and stays current after trades and pickups.</p>
+  <a class="btn" href="https://fantasyinjuryassist.com/">Open Injury Assist</a></div>
+  <div class="pic"><b>Burrow QB: Questionable → Out</b><br>Main League: Chase downgrade, consider benching<br><br><b>Hubbard RB: Active → Out</b><br>Main League: Dowdle upgrade, start him<p class="small">Sample alerts</p></div></article>
+ <article class="tool"><div><h3>Defense Assist</h3>
+  <p>See every defense's remaining matchups at a glance, so you can stream this week and stash for the playoffs. Works with ESPN, Yahoo and Sleeper scoring.</p>
+  <p><b>With a linked league:</b> taken defenses are switched off for you. Turn on Hide taken to see only the ones you can pick up.</p>
+  <a class="btn" href="defense/">Open Defense Assist</a></div>
+  <div class="pic"><div class="g"><span></span><span class="h">Wk 15</span><span class="h">Wk 16</span><span class="h">Wk 17</span><span>DEF A</span><span class="a">30th</span><span class="b">17th</span><span class="a">28th</span><span class="tk">DEF B</span><span class="a tk">31st</span><span class="a tk">29th</span><span class="b tk">15th</span><span>DEF C</span><span class="c">3rd</span><span class="a">32nd</span><span class="b">19th</span></div><p class="small">Sample. 32nd is the best matchup. DEF B is marked taken because it's on a roster.</p></div></article>
+ <article class="tool"><div><h3>Handcuff Assist</h3>
+  <p>Every NFL backfield sorted by workload: who runs the show, who splits it, whose role is growing, and which backups are worth a bench spot.</p>
+  <p><b>With a linked league:</b> see the backup for each of your running backs and whether he's available.</p>
+  <a class="btn" href="handcuffs/">Open Handcuff Assist</a></div>
+  <div class="pic"><div class="r"><span>Starter</span><div class="bar"><i style="width:72%"></i></div><span>72%</span></div><div class="r"><span>Handcuff</span><div class="bar"><i style="width:19%"></i></div><span>19%</span></div><div class="r"><span>Third back</span><div class="bar"><i style="width:9%"></i></div><span>9%</span></div><p class="small">Sample share of running back carries and targets</p></div></article>
+ <article class="tool"><div><h3>Weather Assist</h3>
+  <p>The kickoff forecast for every game this week, with the windy, wet and snowy ones flagged. Open a game for hour-by-hour wind, gusts, rain and snow.</p>
+  <p><b>With a linked league:</b> see which of your players are in bad weather.</p>
+  <a class="btn" href="weather/">Open Weather Assist</a></div>
+  <div class="pic"><div class="wxs"><b>Game A</b><span>24°</span><span>22 mph</span><span class="c">Wind</span><b>Game B</b><span>41°</span><span>9 mph</span><span class="b">Rain possible</span><b>Game C</b><span>68°</span><span>5 mph</span><span class="a">No concerns</span></div><p class="small">Sample forecasts</p></div></article>
+ <article class="tool" id="points-to-win"><div><h3>Points to Win</h3>
+  <p>Your opponent is done and you need 14 points from your last player. Set the target, put your phone down, and get an alert when he hits it.</p>
+  <p><b>With a linked league:</b> your targets are set for you in every league, using that league's scoring.</p>
+  <span class="btn off">Coming soon</span></div>
+  <div class="pic"><div class="r"><span>League A</span><div class="bar"><i style="width:100%;background:var(--good)"></i></div><span>14</span></div><div class="r"><span>League B</span><div class="bar"><i style="width:75%"></i></div><span>19</span></div><p style="margin:12px 0 0"><b>Walker has 14.2.</b> Target hit in League A. He needs 4.8 more in League B.</p><p class="small">Sample game</p></div></article>
+ <article class="tool"><div><h3>League History Assist</h3>
+  <p>Titles, all-time records, head-to-head results, drafts, trades and a record book for your whole league. Share one link and everyone can see it.</p>
+  <p><b>With a linked league:</b> your league's past seasons load without entering a league ID.</p>
+  <a class="btn" href="https://fantasyleaguehistoryassist.com/">Open League History Assist</a></div>
+  <div class="pic"><div class="r"><span>Manager A</span><div class="bar"><i style="width:100%"></i></div><span>4</span></div><div class="r"><span>Manager B</span><div class="bar"><i style="width:50%"></i></div><span>2</span></div><div class="r"><span>Manager C</span><div class="bar"><i style="width:25%"></i></div><span>1</span></div><p class="small">Sample league titles</p></div></article>
+</div></section>
+
+<section class="band" id="link"><div class="in">
+ <h2>Link your league once, use it everywhere</h2>
+ <p>You never have to link a league. If you do, every tool can use your roster and see who's already taken.</p>
+ <div class="ways">
+  <div><h3>ESPN</h3><p>Use our free Chrome extension on a computer. Steps are below.</p></div>
+  <div><h3>Sleeper</h3><p>Enter your username and pick your leagues. Nothing to install.</p></div>
+  <div><h3>Yahoo</h3><p>Sign in on Yahoo's own page and approve read access. Nothing to install.</p></div>
+ </div>
+ <div id="extension"><div><h2>Connect ESPN with Chrome</h2>
+  <p>ESPN doesn't offer a "sign in with ESPN" button for other sites, so the extension makes the connection for you.</p>
+  <p>You need a computer for this part. After that, your league works on your phone too.</p>
+  <span class="btn off">Add to Chrome: coming soon</span></div>
+  <ol>
+   <li><b>Add the extension</b>On a computer, open this page in Chrome, click Add to Chrome, then Add extension.</li>
+   <li><b>Pin it</b>Click the puzzle piece at the top right of Chrome, then the pin next to Fantasy Assist: ESPN Connect.</li>
+   <li><b>Open your ESPN league</b>Sign in at fantasy.espn.com and open your league's page.</li>
+   <li><b>Click the extension</b>It finds the league you have open. If you're on another ESPN page, pick your league from the list.</li>
+   <li><b>Send it here</b>Choose Fantasy Football Assist, then pick your team. Repeat for any other ESPN leagues.</li>
+  </ol></div>
+</div></section>
+
+<section class="band"><div class="in"><h2 style="margin-bottom:20px">Questions</h2>
+ <details open><summary>Do I need to link my league?</summary><p>No. You can use the tools without it. Linking just saves you from entering players yourself.</p></details>
+ <details><summary>Can it change my lineup?</summary><p>No. It only reads your league. You make every move yourself in ESPN, Sleeper or Yahoo.</p></details>
+ <details><summary>Does the extension see my ESPN password?</summary><p>No. It uses the ESPN sign-in already in your browser to read your league. That sign-in is stored encrypted so your league can stay up to date.</p></details>
+ <details><summary>Can I install the extension on my phone?</summary><p>No, you need Chrome on a computer to connect. Once your league is linked, use the site on any device.</p></details>
+ <details><summary>How do alerts work on my phone?</summary><p>On Android, open the site in Chrome and turn on notifications. On iPhone, open it in Safari, tap Share, then Add to Home Screen, and turn on notifications from there.</p></details>
+</div></section>
+<footer class="ffa-foot">
+    <nav aria-label="Footer"><a href="./">Home</a><a href="guides/">Guides</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy policy</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
+    <p>Not affiliated with the NFL, ESPN, Yahoo or Sleeper.</p>
+  </footer>
+</body>
+</html>

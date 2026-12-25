@@ -1,0 +1,45 @@
+# Fantasy Football Assist
+
+One site for all six tools: fantasyfootballassist.com. Plain files, no build step, hosted on GitHub Pages.
+
+| Path | What it is | Status |
+|---|---|---|
+| `index.html` | Home page | Done |
+| `defense/` | Defense Assist | Moved |
+| `handcuffs/` | Handcuff Assist | Moved |
+| `weather/` | Weather Assist | New |
+| `guides/` | All guides in one place | Defense guides moved |
+| `about.html`, `contact.html`, `privacy.html` | One of each | Done, privacy needs the launch edits below |
+| `site.css` | Shared header and footer styles | Done |
+| `app/`, `injury/` | Injury Assist | Waiting on unpushed changes on John's PC |
+| `league-history/` | League History Assist | Waiting on unpushed changes on John's PC |
+| `points-to-win/` | Points to Win | Not started |
+
+The header and footer HTML is repeated in every page. When a tool moves in, update its links on every page.
+
+## Data updates
+
+- `.github/workflows/update-defense.yml`: Monday, Tuesday and Friday mornings
+- `.github/workflows/update-handcuffs.yml`: Tuesday and Friday mornings
+- `.github/workflows/measure-live-speed.yml`: temporary live-stat timing test for Points to Win
+
+These need Settings > Actions > General > Workflow permissions set to "Read and write".
+
+## Before launch
+
+1. Remove `<meta name="robots" content="noindex">` from every page. It keeps Google from seeing two copies of the same site.
+2. Add a `CNAME` file containing `fantasyfootballassist.com`.
+3. Make the linked-league lines on the home page true, or take them out. Defense and Handcuff can't use a linked league yet.
+4. Finish `privacy.html` (accounts, alerts, stored ESPN sign-ins, Yahoo, share links, ads).
+5. Set up an email address on the new domain. Contact still uses support@fantasydefenseassist.com.
+6. Turn ads on in `defense/ads.js` once AdSense approves the domain.
+7. Redirect old addresses page by page. Guides moved from `/guide-NAME.html` to `/guides/NAME.html`.
+8. Point the scheduled health check at the new site.
+
+## Run locally
+
+    python3 -m http.server 8000
+
+## Weather Assist
+
+`weather/` reads the schedule from `defense/data/defense.json` and loads forecasts live from the National Weather Service in the visitor's browser. No data job or key. Each season, check the `STADIUMS` list in `weather.js` for moves, and add international and other neutral-site games to `NEUTRAL`.

@@ -1,0 +1,279 @@
+// Weather Assist. Schedule: ../defense/data/defense.json. Forecasts: National Weather Service,
+// loaded live in the visitor's browser (free, no key, US only, about 7 days ahead).
+
+// roof: open, dome (always indoors), retractable, canopy (fixed roof, open sides).
+// Update when a team moves. Games at a neutral site go in NEUTRAL below.
+export const STADIUMS = {
+  ARI: ['State Farm Stadium', 'Glendale, AZ', 33.5276, -112.2626, 'retractable'],
+  ATL: ['Mercedes-Benz Stadium', 'Atlanta, GA', 33.7554, -84.4010, 'retractable'],
+  BAL: ['M&T Bank Stadium', 'Baltimore, MD', 39.2780, -76.6227, 'open'],
+  BUF: ['Highmark Stadium', 'Orchard Park, NY', 42.7738, -78.7870, 'open'],
+  CAR: ['Bank of America Stadium', 'Charlotte, NC', 35.2258, -80.8528, 'open'],
+  CHI: ['Soldier Field', 'Chicago, IL', 41.8623, -87.6167, 'open'],
+  CIN: ['Paycor Stadium', 'Cincinnati, OH', 39.0955, -84.5161, 'open'],
+  CLE: ['Huntington Bank Field', 'Cleveland, OH', 41.5061, -81.6995, 'open'],
+  DAL: ['AT&T Stadium', 'Arlington, TX', 32.7473, -97.0945, 'retractable'],
+  DEN: ['Empower Field at Mile High', 'Denver, CO', 39.7439, -105.0201, 'open'],
+  DET: ['Ford Field', 'Detroit, MI', 42.3400, -83.0456, 'dome'],
+  GB: ['Lambeau Field', 'Green Bay, WI', 44.5013, -88.0622, 'open'],
+  HOU: ['Reliant Stadium', 'Houston, TX', 29.6847, -95.4107, 'retractable'],
+  IND: ['Lucas Oil Stadium', 'Indianapolis, IN', 39.7601, -86.1639, 'retractable'],
+  JAX: ['EverBank Stadium', 'Jacksonville, FL', 30.3239, -81.6373, 'open'],
+  KC: ['GEHA Field at Arrowhead Stadium', 'Kansas City, MO', 39.0489, -94.4839, 'open'],
+  LAC: ['SoFi Stadium', 'Inglewood, CA', 33.9535, -118.3392, 'canopy'],
+  LAR: ['SoFi Stadium', 'Inglewood, CA', 33.9535, -118.3392, 'canopy'],
+  LV: ['Allegiant Stadium', 'Las Vegas, NV', 36.0909, -115.1833, 'dome'],
+  MIA: ['Hard Rock Stadium', 'Miami Gardens, FL', 25.9580, -80.2389, 'open'],
+  MIN: ['U.S. Bank Stadium', 'Minneapolis, MN', 44.9736, -93.2575, 'dome'],
+  NE: ['Gillette Stadium', 'Foxborough, MA', 42.0909, -71.2643, 'open'],
+  NO: ['Caesars Superdome', 'New Orleans, LA', 29.9511, -90.0812, 'dome'],
+  NYG: ['MetLife Stadium', 'East Rutherford, NJ', 40.8135, -74.0745, 'open'],
+  NYJ: ['MetLife Stadium', 'East Rutherford, NJ', 40.8135, -74.0745, 'open'],
+  PHI: ['Lincoln Financial Field', 'Philadelphia, PA', 39.9008, -75.1675, 'open'],
+  PIT: ['Acrisure Stadium', 'Pittsburgh, PA', 40.4468, -80.0158, 'open'],
+  SEA: ['Lumen Field', 'Seattle, WA', 47.5952, -122.3316, 'open'],
+  SF: ["Levi's Stadium", 'Santa Clara, CA', 37.4030, -121.9700, 'open'],
+  TB: ['Raymond James Stadium', 'Tampa, FL', 27.9759, -82.5033, 'open'],
+  TEN: ['Nissan Stadium', 'Nashville, TN', 36.1665, -86.7713, 'open'],
+  WSH: ['Northwest Stadium', 'Landover, MD', 38.9076, -76.8645, 'open'],
+};
+// ESPN game id -> stadium row, for games not at the home team's stadium. Use null for a
+// game outside the US, where the National Weather Service has no forecast.
+export const NEUTRAL = {};
+
+const HOUR = 3600e3, GAME_HOURS = 4, GAME_MS = 4.5 * HOUR;
+const NWS = 'https://api.weather.gov';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = (v) => { const m = String(v && typeof v === 'object' ? v.value : v ?? '').match(/-?\d+(\.\d+)?/g); return m ? Math.max(...m.map(Number)) : null; };
+
+/* ---------- forecast math ---------- */
+
+// The hours a game covers, starting with the hour of kickoff.
+export function gameHours(periods, kickoff) {
+  const from = Math.floor(kickoff / HOUR) * HOUR;
+  return periods.map((p) => ({
+    at: Date.parse(p.startTime), temp: num(p.temperature), wind: num(p.windSpeed), dir: p.windDirection ?? '',
+    pop: num(p.probabilityOfPrecipitation) ?? 0, sky: p.shortForecast ?? '',
+  })).filter((h) => h.at >= from && h.at < from + GAME_HOURS * HOUR);
+}
+
+export function summarize(hours) {
+  const wind = Math.max(...hours.map((h) => h.wind ?? 0));
+  const wettest = hours.reduce((a, b) => (b.pop > a.pop ? b : a));
+  const snow = hours.some((h) => /snow|sleet|ice|freezing|flurr|wintry/i.test(h.sky) && h.pop >= 30);
+  const storm = hours.some((h) => /thunder/i.test(h.sky) && h.pop >= 30);
+  const pop = wettest.pop;
+  return { temp: hours[0].temp, wind, dir: hours.find((h) => (h.wind ?? 0) === wind)?.dir ?? '', pop, snow, storm, sky: pop >= 30 ? wettest.sky : hours[0].sky, ...impact({ wind, pop, snow, storm, cold: Math.min(...hours.map((h) => h.temp ?? 99)) }) };
+}
+
+// Rule of thumb, explained on the page. level: 0 clear, 1 watch, 2 rough.
+export function impact({ wind, pop, snow, storm, cold }) {
+  const why = [];
+  let level = 0;
+  const add = (l, t) => { level = Math.max(level, l); why.push(t); };
+  if (wind >= 20) add(2, `Wind ${wind} mph`); else if (wind >= 15) add(1, `Wind ${wind} mph`);
+  if (snow) add(pop >= 60 ? 2 : 1, pop >= 60 ? 'Snow or ice likely' : 'Snow or ice possible');
+  else if (storm) add(pop >= 60 ? 2 : 1, 'Thunderstorms');
+  else if (pop >= 70) add(2, 'Rain likely'); else if (pop >= 40) add(1, 'Rain possible');
+  if (cold <= 10) add(1, 'Very cold');
+  return { level, why };
+}
+
+// NWS raw values look like { validTime: "2026-12-25T18:00:00+00:00/PT2H", value }.
+export function spanOf(validTime) {
+  const [start, dur] = validTime.split('/');
+  const m = dur.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/);
+  const from = Date.parse(start);
+  return [from, from + (((+m[1] || 0) * 24 + (+m[2] || 0)) * 60 + (+m[3] || 0)) * 60e3];
+}
+export function layerAt(layer, t) {
+  const v = layer?.values?.find((x) => { const [a, b] = spanOf(x.validTime); return t >= a && t < b; });
+  return v?.value ?? null;
+}
+// Totals (rain, snow) cover several hours, so count only the part inside the game.
+export function layerTotal(layer, from, to) {
+  if (!layer?.values?.length) return null;
+  return layer.values.reduce((sum, x) => {
+    const [a, b] = spanOf(x.validTime);
+    const overlap = Math.max(0, Math.min(b, to) - Math.max(a, from));
+    return sum + (x.value ?? 0) * (overlap / (b - a));
+  }, 0);
+}
+const toF = (c) => (c == null ? null : Math.round(c * 9 / 5 + 32));
+const toMph = (k) => (k == null ? null : Math.round(k / 1.609));
+const inches = (mm) => (mm == null ? null : mm / 25.4);
+const fmtIn = (v) => (v == null ? '–' : v < 0.005 ? 'None' : v < 0.1 ? 'Under 0.1 in' : `${v.toFixed(1)} in`);
+
+/* ---------- loading ---------- */
+
+const cache = new Map();
+function getJson(url, tries = 3) {
+  if (!cache.has(url)) cache.set(url, (async () => {
+    for (let i = 1; ; i++) {
+      try {
+        const r = await fetch(url, { headers: { Accept: 'application/geo+json' }, signal: AbortSignal.timeout(12000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return await r.json();
+      } catch (e) {
+        if (i >= tries) { cache.delete(url); throw e; }
+        await new Promise((ok) => setTimeout(ok, 1200 * i));
+      }
+    }
+  })());
+  return cache.get(url);
+}
+const pointFor = (s) => getJson(`${NWS}/points/${s.lat},${s.lon}`).then((p) => p.properties);
+
+function stadiumFor(g) {
+  const row = g.id in NEUTRAL ? NEUTRAL[g.id] : STADIUMS[g.home];
+  if (!row) return null;
+  const [name, city, lat, lon, roof] = row;
+  return { name, city, lat, lon, roof };
+}
+
+/* ---------- page ---------- */
+
+const ROOF = { dome: 'Indoors', retractable: 'Roof may be closed', canopy: 'Covered, open sides' };
+const LEVEL = ['No concerns', 'Keep an eye on it', 'Rough weather'];
+const state = { data: null, week: null, sort: 'time', wx: new Map(), run: 0 };
+const $ = (id) => document.getElementById(id);
+const time = (t, o) => new Intl.DateTimeFormat('en-US', o).format(new Date(t));
+const deg = (v) => (v == null ? '–' : `${v}°`);
+
+function icon(w) {
+  const p = (d) => `<svg class="ic" viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
+  const cloud = '<path d="M9 21a5.5 5.5 0 0 1 .6-11A7.5 7.5 0 0 1 24 12a4.6 4.6 0 0 1-.5 9z"/>';
+  if (w.snow) return p(cloud + '<path d="M11 26h.1M16 28h.1M21 26h.1" stroke-width="3.5"/>');
+  if (w.storm) return p(cloud + '<path d="m17 19-3 5h4l-3 5"/>');
+  if (w.pop >= 40) return p(cloud + '<path d="m11 24-1 4M17 24l-1 4M23 24l-1 4"/>');
+  if (w.wind >= 15) return p('<path d="M3 12h15a4 4 0 1 0-4-4M3 18h21a4 4 0 1 1-4 4M3 24h9"/>');
+  if (/sun|clear/i.test(w.sky)) return p('<circle cx="16" cy="16" r="6"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3"/>');
+  return p(cloud);
+}
+
+function wxCell(g) {
+  const s = stadiumFor(g), w = state.wx.get(g.id);
+  if (!s) return '<span class="msg">Outside the US, no forecast available</span>';
+  if (s.roof === 'dome') return '<span class="msg"><b>Indoors</b>Weather won\'t matter</span>';
+  if (!w) return '<span class="msg">Loading forecast…</span>';
+  if (w.error) return '<span class="msg">Forecast didn\'t load. Open the game to try again.</span>';
+  if (w.later) return `<span class="msg">Forecast available from ${time(Date.parse(g.date) - 6.5 * 24 * HOUR, { weekday: 'short', month: 'short', day: 'numeric' })}</span>`;
+  const label = s.roof === 'retractable' ? ROOF.retractable : w.level ? w.why.join(', ') : LEVEL[0];
+  return `${icon(w)}<span class="temp">${deg(w.temp)}</span>
+    <span class="nums"><span>Wind <b>${w.wind} mph</b></span><span>${w.snow ? 'Snow' : 'Rain'} <b>${w.pop}%</b></span></span>
+    <span class="tag l${s.roof === 'retractable' ? 'r' : w.level}">${esc(label)}</span>`;
+}
+
+const isOver = (g) => g.completed || Date.now() > Date.parse(g.date) + GAME_MS;
+function rowHtml(g) {
+  const T = state.data.teams, s = stadiumFor(g);
+  const logo = (t) => `<img src="${esc(T[t].logo)}" alt="" width="30" height="30" loading="lazy">`;
+  return `<li><button type="button" class="game" data-id="${g.id}">
+    <span class="logos">${logo(g.away)}${logo(g.home)}</span>
+    <span class="who"><b>${esc(T[g.away].short)} at ${esc(T[g.home].short)}</b>
+      <small>${state.sort === 'worst' ? time(g.date, { weekday: 'short' }) + ' ' : ''}${time(g.date, { hour: 'numeric', minute: '2-digit' })} · ${esc(s?.name ?? 'Neutral site')}</small></span>
+    <span class="wx">${wxCell(g)}</span></button></li>`;
+}
+
+function render() {
+  const games = state.data.schedule.filter((g) => g.week === state.week && !isOver(g)).sort((a, b) => a.date.localeCompare(b.date));
+  $('weeks').innerHTML = [...new Set(state.data.schedule.filter((g) => !isOver(g)).map((g) => g.week))]
+    .map((w) => `<button type="button" data-week="${w}" aria-pressed="${w === state.week}">Week ${w}</button>`).join('');
+  for (const b of $('sort').children) b.setAttribute('aria-pressed', String(b.dataset.sort === state.sort));
+  if (!games.length) { $('games').innerHTML = '<p class="msg">No games left on the schedule. Check back when the next season\'s schedule is out.</p>'; return; }
+  if (state.sort === 'worst') {
+    const score = (g) => {
+      const s = stadiumFor(g), w = state.wx.get(g.id);
+      if (!s || s.roof === 'dome' || !w || w.error || w.later) return -1;
+      return (s.roof === 'retractable' ? 0 : w.level * 1000) + w.wind * 3 + w.pop;
+    };
+    $('games').innerHTML = `<ul class="games">${[...games].sort((a, b) => score(b) - score(a)).map(rowHtml).join('')}</ul>`;
+    return;
+  }
+  const days = new Map();
+  for (const g of games) { const d = time(g.date, { weekday: 'long', month: 'long', day: 'numeric' }); days.set(d, [...(days.get(d) ?? []), g]); }
+  $('games').innerHTML = [...days].map(([d, gs]) => `<section><h2>${d}</h2><ul class="games">${gs.map(rowHtml).join('')}</ul></section>`).join('');
+}
+
+async function loadGame(g) {
+  const s = stadiumFor(g);
+  if (!s || s.roof === 'dome') return;
+  if (Date.parse(g.date) - Date.now() > 6.5 * 24 * HOUR) { state.wx.set(g.id, { later: true }); return; }
+  try {
+    const p = await pointFor(s);
+    const hours = gameHours((await getJson(p.forecastHourly)).properties.periods, Date.parse(g.date));
+    state.wx.set(g.id, hours.length ? { ...summarize(hours), hours } : { later: true });
+  } catch { state.wx.set(g.id, { error: true }); }
+}
+
+async function showWeek(week) {
+  state.week = week;
+  const run = ++state.run;
+  render();
+  await Promise.all(state.data.schedule.filter((g) => g.week === week && !isOver(g) && !state.wx.get(g.id)?.hours).map(async (g) => {
+    await loadGame(g);
+    if (run !== state.run) return;
+    const el = document.querySelector(`.game[data-id="${g.id}"] .wx`);
+    if (el) el.innerHTML = wxCell(g);
+  }));
+  if (run === state.run && state.sort === 'worst') render();
+  if (run === state.run) $('sub').textContent = `Forecasts loaded ${time(Date.now(), { hour: 'numeric', minute: '2-digit' })}. Times are in your time zone.`;
+}
+
+async function openGame(id) {
+  const g = state.data.schedule.find((x) => x.id === id), T = state.data.teams, s = stadiumFor(g), dlg = $('detail');
+  const head = `<h2 id="dTitle">${esc(T[g.away].name)} at ${esc(T[g.home].name)}</h2>
+    <p class="muted">${time(g.date, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${s ? `<br>${esc(s.name)}, ${esc(s.city)}` : ''}</p>`;
+  const put = (html) => { if (dlg.dataset.id === id) $('dBody').innerHTML = head + html; };
+  dlg.dataset.id = id;
+  put('<p>Loading forecast…</p>');
+  if (!dlg.open) dlg.showModal();
+  if (!s) return put('<p>This game is outside the US, so there is no National Weather Service forecast for it.</p>');
+  if (s.roof === 'dome') return put('<p><b>This stadium is fully enclosed.</b> Weather won\'t affect the game.</p>');
+  if (!state.wx.get(id)?.hours) { await loadGame(g); render(); }
+  const w = state.wx.get(id);
+  if (w.later) return put('<p>Hourly forecasts reach about 7 days ahead. Check back closer to the game.</p>');
+  if (w.error) return put('<p>The National Weather Service didn\'t respond. Close this and try again in a minute.</p>');
+
+  let grid = null, alerts = null;
+  try {
+    const p = await pointFor(s);
+    [grid, alerts] = await Promise.all([
+      getJson(p.forecastGridData).then((x) => x.properties).catch(() => null),
+      getJson(`${NWS}/alerts/active?zone=${p.forecastZone.split('/').pop()}`).then((x) => x.features.map((f) => f.properties)).catch(() => null),
+    ]);
+  } catch { /* the hourly forecast below still works */ }
+  const from = w.hours[0].at, to = from + GAME_HOURS * HOUR, kick = Date.parse(g.date);
+  const gusts = w.hours.map((h) => toMph(layerAt(grid?.windGust, h.at)));
+  const feels = w.hours.map((h) => toF(layerAt(grid?.apparentTemperature, h.at)));
+  const maxGust = Math.max(...gusts.map((x) => x ?? -1));
+  const rain = inches(layerTotal(grid?.quantitativePrecipitation, from, to)), snow = inches(layerTotal(grid?.snowfallAmount, from, to));
+  const during = (alerts ?? []).filter((a) => Date.parse(a.onset ?? a.effective) < to && Date.parse(a.ends ?? a.expires) > kick);
+  const roof = s.roof === 'retractable' ? '<p class="note">This stadium has a retractable roof. If it\'s closed, none of this matters. The numbers below are for outside.</p>'
+    : s.roof === 'canopy' ? '<p class="note">A fixed roof covers the field, but the sides are open. Rain stays out and wind is usually lighter than shown.</p>' : '';
+  const stat = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  put(`${roof}
+    ${during.map((a) => `<p class="note warn">${a.headline?.startsWith(a.event) ? `<b>${esc(a.headline)}</b>` : `<b>${esc(a.event)}</b> ${esc(a.headline ?? '')}`}</p>`).join('')}
+    <p><span class="tag l${s.roof === 'retractable' ? 'r' : w.level}">${s.roof === 'retractable' ? ROOF.retractable : LEVEL[w.level]}</span> ${esc(w.why.join(', '))}</p>
+    <dl class="stats">${stat('At kickoff', deg(w.temp))}${stat('Feels like', deg(feels[0]))}${stat('Top wind', `${w.wind} mph ${esc(w.dir)}`)}${stat('Top gust', maxGust > 0 ? `${maxGust} mph` : '–')}${stat('Rain and melted snow', fmtIn(rain))}${stat('Snowfall', fmtIn(snow))}</dl>
+    <h3>Hour by hour</h3>
+    <div class="scroll"><table><thead><tr><th>Time</th><th>Temp</th><th>Feels</th><th>Wind</th><th>Gust</th><th>Rain/snow</th><th>Sky</th></tr></thead><tbody>
+    ${w.hours.map((h, i) => `<tr><th scope="row">${time(h.at, { hour: 'numeric' })}</th><td>${deg(h.temp)}</td><td>${deg(feels[i])}</td><td>${h.wind ?? '–'} ${esc(h.dir)}</td><td>${gusts[i] ?? '–'}</td><td>${h.pop}%</td><td class="sky">${esc(h.sky)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted">Wind and gusts in mph. <a href="https://forecast.weather.gov/MapClick.php?lat=${s.lat}&lon=${s.lon}" target="_blank" rel="noopener">Full National Weather Service forecast</a></p>`);
+}
+
+async function main() {
+  $('weeks').onclick = (e) => { const b = e.target.closest('[data-week]'); if (b) showWeek(+b.dataset.week); };
+  $('sort').onclick = (e) => { const b = e.target.closest('[data-sort]'); if (b) { state.sort = b.dataset.sort; render(); } };
+  $('games').onclick = (e) => { const b = e.target.closest('.game'); if (b) openGame(b.dataset.id); };
+  $('detail').onclick = (e) => { if (e.target === $('detail') || e.target.closest('.close')) $('detail').close(); };
+  try {
+    const r = await fetch(`../defense/data/defense.json?v=${Math.floor(Date.now() / HOUR)}`);
+    if (!r.ok) throw new Error(r.status);
+    state.data = await r.json();
+  } catch { $('games').innerHTML = '<p class="msg">The schedule didn\'t load. Refresh the page to try again.</p>'; return; }
+  const next = state.data.schedule.filter((g) => !isOver(g)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (next) showWeek(next.week); else { state.week = 0; render(); }
+}
+if (typeof document !== 'undefined') main();

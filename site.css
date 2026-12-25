@@ -1,0 +1,17 @@
+/* Shared header and footer for every page. Each tool keeps its own stylesheet. */
+.ffa-head{background:#15202b;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));font:600 15px/1.3 Barlow,"Segoe UI",Roboto,sans-serif}
+.ffa-logo{display:flex;gap:10px;align-items:center;min-height:44px;margin-right:auto;font:700 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.ffa-logo svg{width:36px;height:25px;flex:none}
+.ffa-head a{color:#fff;text-decoration:none}
+.ffa-head nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.ffa-head nav::-webkit-scrollbar{display:none}
+.ffa-head nav a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 10px;white-space:nowrap;color:#c9d4de}
+.ffa-head nav a:hover,.ffa-head nav a[aria-current]{color:#fff}
+.ffa-head nav a[aria-current]{box-shadow:inset 0 -3px #d2352a}
+.ffa-head a:focus-visible,.ffa-foot a:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.ffa-foot{background:#15202b;color:#c9d4de;padding:20px 16px 28px;margin-top:32px;text-align:center;font:400 14px/1.5 Barlow,"Segoe UI",Roboto,sans-serif}
+.ffa-foot nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px}
+.ffa-foot nav a{color:#fff;font-weight:600;text-decoration:none;display:flex;align-items:center;min-height:44px;padding:0 10px}
+.ffa-foot nav a:hover{text-decoration:underline}
+.ffa-foot p{margin:8px 0 0}
+@media(max-width:899px){.ffa-head nav{margin:0 -16px;padding:0 6px;max-width:100vw;flex-basis:calc(100% + 32px)}}
