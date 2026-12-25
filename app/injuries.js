@@ -61,7 +61,7 @@
     el.className = "irep";
     el.innerHTML = `
       <div class="live"><span class="dot"></span><span class="liveText">Loading the latest report…</span></div>
-      <div class="counts" aria-label="Players by designation"></div>
+      <div class="counts" role="group" aria-label="Players by designation"></div>
       <div class="controls" role="search">
         <input class="full" data-f="q" type="search" placeholder="Search a player" aria-label="Search a player" autocomplete="off">
         <select data-f="team" aria-label="Team"><option value="">All teams</option></select>

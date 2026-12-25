@@ -47,7 +47,7 @@ h1,h2,h3{font-family:var(--cond);line-height:1.05;margin:0;text-wrap:balance}h2{
 .bar{height:20px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
 .g{display:grid;grid-template-columns:52px repeat(3,1fr);gap:4px;text-align:center;font-weight:600}.g>*{padding:9px 2px;border-radius:4px}.g .h{padding:2px;font-size:13.5px;color:var(--mute)}
 .a{background:#1b7a40;color:#fff}.b{background:#d9dfe3;color:#15202b}.c{background:#b3261e;color:#fff}
-.tk{opacity:.45;text-decoration:line-through}
+.tk,.tk.a{background:none;color:var(--mute);text-decoration:line-through}
 @media(min-width:720px){.tool{grid-template-columns:1.15fr 1fr}}
 .wxs{display:grid;grid-template-columns:1fr auto auto auto;gap:8px 14px;align-items:center}.wxs .a,.wxs .b,.wxs .c{padding:4px 10px;border-radius:4px;text-align:center;font-weight:600}
 #how-to{background:var(--soft)}
@@ -72,6 +72,7 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:600;
 </head>
 <body>
 <header class="ffa-head"><a class="ffa-logo" href="./"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="app/">Injury</a><a href="defense/">Defense</a><a href="handcuffs/">Handcuff</a><a href="weather/">Weather</a><a href="points-to-win/">Points to Win</a><a href="league-history/">League History</a><a href="guides/">Guides</a><a href="./#how-to">How to</a></nav></header>
+<main>
 <section class="hero band">
  <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 600" aria-hidden="true"><g fill="#fff" opacity=".045"><path d="M0 0h200v600H0zM400 0h200v600H400zM800 0h200v600H800z"/></g><g stroke="#fff" opacity=".2" stroke-width="4"><path d="M200 0v600M400 0v600M600 0v600M800 0v600M1000 0v600"/><path stroke-dasharray="4 36" stroke-width="18" d="M0 205h1200M0 395h1200"/></g></svg>
  <div class="in"><div>
@@ -184,6 +185,7 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:600;
  <details><summary>Can I install the extension on my phone?</summary><p>No, you need Chrome on a computer to connect. Once your league is linked, use the site on any device.</p></details>
  <details><summary>How do alerts work on my phone?</summary><p>On Android, turn on notifications in Chrome. On iPhone, add the site to your home screen first. <a href="#phone">See the steps</a>.</p></details>
 </div></section>
+</main>
 <footer class="ffa-foot">
     <nav aria-label="Footer"><a href="./">Home</a><a href="guides/">Guides</a><a href="./#how-to">How to</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
     <p>Not affiliated with the NFL, ESPN, Yahoo or Sleeper.</p>

@@ -81,7 +81,7 @@ export function buildSnapshot(data, now = Date.now()) {
   <section class="about glance" id="at-a-glance" aria-labelledby="glanceTitle">
     <h2 id="glanceTitle">${data.season} fantasy defense final rankings</h2>
     <p class="sub">ESPN default scoring, full regular season. Weekly matchups return when the next schedule is out.</p>
-    <div class="tbl-wrap">
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="All 32 defenses">
       <table class="tbl glance-tbl">
         <thead><tr><th>Rank</th><th>D/ST</th><th>Season pts</th><th>Per game</th></tr></thead>
         <tbody>
@@ -173,7 +173,7 @@ export function buildSnapshot(data, now = Date.now()) {
     <p><b>Fewest D/ST points allowed per game:</b> ${toughest}.</p>
 
     <h3>All 32 defenses</h3>
-    <div class="tbl-wrap">
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="All 32 defenses">
       <table class="tbl glance-tbl">
         <thead><tr><th>Rank</th><th>D/ST</th><th>Season pts</th><th>Per game</th><th>Week ${planWeek}</th><th>Rest of season</th><th>Playoffs</th></tr></thead>
         <tbody>

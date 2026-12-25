@@ -9,11 +9,11 @@
   --head-ink: #f3f6f9;
   --bad: #c62828;      /* ESPN-style red: tough matchup */
   --bad-tint: #fdeeee;
-  --good: #1b873a;     /* ESPN-style green: great matchup */
+  --good: #166f30;     /* ESPN-style green: great matchup */
   --good-tint: #eaf6ee;
-  --focus: #2f6fd6;
+  --focus: #235fc0;
   --sorted: #fff8db;
-  --anno: #b07d00;
+  --anno: #876000;
 
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
@@ -387,30 +387,10 @@ tbody tr:hover td, tbody tr:hover th { filter: brightness(.97); }
   color: var(--head-ink);
   border-color: var(--head);
 }
-.tab-custom { margin-left: 6px; }
-
-.beta {
-  display: inline-block;
-  padding: 2px 6px;
-  font: 600 11px/1.2 Barlow, sans-serif;
-  color: #6b4e00;
-  background: #f5c542;
-  border-radius: 4px;
-}
-
 .grid-wrap { border-top-left-radius: 0; }
-
-/* ---------- custom scoring dialog ---------- */
-.custom { width: min(440px, calc(100vw - 24px)); }
-.custom > div { padding: 22px 22px 18px; }
-.custom h2 { margin: 10px 40px 8px 0; font: 700 26px/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; }
-.custom p { margin: 0 0 12px; }
-.custom .price span { font: 700 30px/1 "Barlow Condensed", "Arial Narrow", sans-serif; margin-right: 6px; }
-.c-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
-.btn.primary { background: var(--head); color: var(--head-ink); border-color: var(--head); text-decoration: none; font-weight: 600; }
-.btn.primary:disabled { opacity: .55; cursor: not-allowed; }
-.c-note { color: var(--muted); font-size: 13px; }
-.custom .price-soon { font: 600 20px/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; margin: 14px 0 0; }
+/* hold the space until the grid loads, so the page does not jump */
+.grid:empty { display: block; min-height: 100vh; }
+@media (max-width: 640px) { header.top #sub { min-height: 42px; } }
 
 /* tabs + hide-taken controls share one row */
 .bar {
@@ -570,10 +550,10 @@ tr.flash > * { animation: pickflash 1.4s ease-out; }
 @keyframes pickflash { 0%, 40% { box-shadow: inset 0 0 0 999px rgba(245, 197, 66, .28); } 100% { box-shadow: none; } }
 
 /* games already played this week (e.g. Thursday night) */
-.cell.played { background: var(--bg); opacity: .6; }
+.cell.played { background: var(--bg); }
 .cell.played .opp { color: var(--muted); }
 .cell .fin { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
-.cell.played.clickable:hover { opacity: .85; }
+.cell.played.clickable:hover { background: var(--surface); }
 
 /* team column: "taken" switch + team button (opens the D/ST's history) */
 .team-cell { display: flex; align-items: center; padding-left: 8px; }
@@ -612,7 +592,7 @@ tr.flash > * { animation: pickflash 1.4s ease-out; }
 .cell.sos-col.tier-bad .opp { color: var(--bad); }
 .sos-seg { display: flex; gap: 2px; justify-content: center; padding: 0 6px 6px; }
 .sos-seg button {
-  flex: 1; padding: 2px 4px; border-radius: 4px;
+  flex: 1; min-height: 24px; padding: 2px 4px; border-radius: 4px;
   border: 1px solid rgba(255,255,255,.18); background: none; color: inherit;
   font: 600 11px/1.2 Barlow, sans-serif; opacity: .7; cursor: pointer;
 }

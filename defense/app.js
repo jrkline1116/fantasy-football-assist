@@ -21,13 +21,6 @@ const PRESETS = {
 };
 let SCORING = PRESETS.espn;
 
-// Custom scoring (paid beta). Set the price and, once payments are set up,
-// a checkout link (Stripe Payment Link, Buy Me a Coffee membership, etc.).
-const CUSTOM = {
-  price: '$X.XX',
-  checkoutUrl: '',   // not used yet; popup says pricing is coming later
-};
-
 // ESPN-style colors: low ranks red, high ranks green.
 const tierFor = (rank) => (rank <= 10 ? 'bad' : rank >= 21 ? 'good' : 'mid');
 
@@ -40,8 +33,6 @@ const els = {
   takenCount: $('takenCount'),
   scoringNote: $('scoringNote'),
   tabs: $('scoringTabs'),
-  custom: $('customDialog'),
-  customBody: $('customBody'),
   clear: $('clearUnavailable'),
   detail: $('detail'),
   detailBody: $('detailBody'),
@@ -771,21 +762,6 @@ function selectScoring(key) {
   render();
 }
 
-function openCustom() {
-  els.customBody.innerHTML = `
-    <span class="beta">Beta</span>
-    <h2 id="customTitle">Import your league's defensive rules?</h2>
-    <p>Enter your league's D/ST scoring once (sacks, turnovers, points allowed, yards allowed)
-      and every rank, average and breakdown on the grid recalculates to match. Save each league
-      under its own name and switch between them with a tab.</p>
-    <p class="price-soon">Pricing options coming at a later date.</p>
-    <div class="c-actions">
-      <button type="button" class="btn primary c-close">Got it</button>
-    </div>
-    <p class="c-note">Custom scoring is a beta feature and may change as we improve it.</p>`;
-  els.custom.showModal();
-}
-
 /* ---------- boot ---------- */
 
 async function init() {
@@ -825,11 +801,7 @@ async function init() {
   els.tabs.addEventListener('click', (e) => {
     const tab = e.target.closest('button');
     if (!tab) return;
-    if (tab.dataset.custom != null) openCustom();
-    else selectScoring(tab.dataset.scoring);
-  });
-  els.custom.addEventListener('click', (e) => {
-    if (e.target === els.custom || e.target.closest('.c-close')) els.custom.close();
+    selectScoring(tab.dataset.scoring);
   });
   els.hide.addEventListener('change', () => { saveUnavailable(); render(); });
   els.clear.addEventListener('click', () => {

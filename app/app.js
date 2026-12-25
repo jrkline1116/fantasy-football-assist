@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.1.0"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.1.1"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -79,27 +79,8 @@ function renderSignIn(msg) {
     <h2>Sign in or create your account</h2><p class="sub">Free. We'll email you a 6-digit code. No password needed.</p>
     <label class="f" for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(localStorage.getItem("fit-email") || "")}">
     <div class="actions"><button class="btn" data-act="sendLink">Email me a code</button></div>
-    <div id="authMsg" class="${msg ? "err" : "hint"}">${esc(msg || "")}</div></div>
-    <p class="sub" style="text-align:center;margin-top:14px"><button class="linkbtn" data-act="pwMode">Test account sign-in</button></p>`;
-  updateAds();
-}
-// Password sign-in, only for accounts created with a password in Supabase (the Google Play review account).
-// Everyone else signs in with an emailed code.
-function renderPasswordSignIn(msg) {
-  $("view").innerHTML = `<div class="panel setting" style="margin-top:8px">
-    <h2>Test account sign-in</h2><p class="sub">For review and test accounts that were given a password. Everyone else: use the emailed code.</p>
-    <label class="f" for="pwem">Email</label><input type="email" id="pwem" autocomplete="username">
-    <label class="f" for="pw">Password</label><input type="password" id="pw" autocomplete="current-password">
-    <div class="actions"><button class="btn" data-act="pwSignIn">Sign in</button><button class="btn ghost" data-act="changeEmail">Back</button></div>
     <div id="authMsg" class="${msg ? "err" : "hint"}">${esc(msg || "")}</div></div>`;
-}
-async function passwordSignIn(btn) {
-  const email = ($("pwem")?.value || "").trim(), password = $("pw")?.value || "";
-  if (!email || !password) return renderPasswordSignIn("Enter the email and password.");
-  btn.disabled = true; btn.textContent = "Signing in…";
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) renderPasswordSignIn(/invalid/i.test(error.message) ? "That email and password don't match a test account." : error.message);
-  // on success, onAuthStateChange loads the app
+  updateAds();
 }
 let resendTimer = null;
 async function sendLink(email) {
@@ -636,7 +617,7 @@ async function syncedSettingsDlg(t) {
       ${m.isLinker && m.platform === "yahoo" ? `<button class="btn ghost small" data-act="yahooSignIn">Reconnect Yahoo</button>` : ""}</div>
     ${m.isLinker ? `<h2>Invite your league</h2><p class="sub">Anyone in ${esc(m.leagueName)} can open this link, sign in, and claim their team. ${m.platform === "sleeper" ? "" : `No ${esc(PLATFORM[m.platform])} login needed on their end.`}</p>
       <div class="actions"><button class="btn small" data-act="shareInvite" data-code="${esc(m.inviteCode)}">Share invite link</button><button class="btn ghost small" data-act="copyInvite" data-code="${esc(m.inviteCode)}">Copy</button></div>
-      <div class="panel">${(m.claims || []).map((c) => `<div class="row"><span class="who"><span class="name">${esc(c.name)}</span><br><span class="meta">${esc(c.manager || "")}</span></span>${c.mine ? `<span class="tag">You</span>` : c.claimed ? `<button class="btn ghost small" data-act="release" data-lt="${esc(c.id)}">Release</button>` : `<span class="tag">Open</span>`}</div>`).join("")}</div>` : ""}
+      <div class="panel">${(m.claims || []).map((c) => `<div class="row"><span class="who"><span class="name">${esc(c.name)}</span><br><span class="meta">${esc(c.manager || "")}</span></span>${c.mine ? `<span class="tag">You</span>` : c.claimed && m.platform === "sleeper" ? `<span class="tag">Claimed</span>` : c.claimed ? `<button class="btn ghost small" data-act="release" data-lt="${esc(c.id)}">Release</button>` : `<span class="tag">Open</span>`}</div>`).join("")}</div>` : ""}
     <div class="actions"><button class="btn ghost small" data-act="unlinkTeam">Stop syncing (keep as manual team)</button><button class="btn danger small" data-act="deleteTeam">Delete team</button></div>
     <div id="dlgErr" class="err"></div>`);
 }
@@ -809,8 +790,8 @@ async function joinDlg(msg) {
   try {
     const r = await api("leagueForInvite", { code });
     openDlg(`<h3>${esc(r.league.name)}</h3><p class="sub">${esc(msg || `Tap your team to add it. It stays in sync with ${PLATFORM[r.league.platform]} automatically.`)}</p>
-      <div class="panel">${r.teams.map((t) => `<div class="row"><span class="who"><span class="name">${esc(t.name)}</span><br><span class="meta">${esc(t.manager || "")}</span></span>
-        ${t.mine ? `<span class="tag">Yours</span>` : t.claimed ? `<span class="tag">Claimed</span>` : `<button class="btn small" data-act="claim" data-lt="${esc(t.id)}">This is me</button>`}</div>`).join("")}</div>
+      <div class="panel">${r.teams.map((t) => `<div class="row"><span class="who"><span class="name">${esc(t.name)}</span><br><span class="meta">${esc(t.manager || "")}${t.claimed && !t.mine ? `${t.manager ? " · " : ""}someone else follows this team too` : ""}</span></span>
+        ${t.mine ? `<span class="tag">Yours</span>` : `<button class="btn small" data-act="claim" data-lt="${esc(t.id)}">This is me</button>`}</div>`).join("")}</div>
       <div id="dlgErr" class="err"></div>`);
   } catch (e) { openDlg(`<h3>Join a league</h3><p class="err">${esc(e.message)}</p>`); S.pendingJoin = null; }
 }
@@ -1049,8 +1030,6 @@ document.addEventListener("click", async (e) => {
       case "resendLink": return sendLink(a.dataset.email);
       case "verifyCode": return verifyCode(a);
       case "changeEmail": return renderSignIn();
-      case "pwMode": return renderPasswordSignIn();
-      case "pwSignIn": return passwordSignIn(a);
       case "closeDlg": return closeDlg();
       case "applyUpdate": S.waitingSW?.postMessage("skipWaiting"); return;
       case "enablePush": return enablePush();
@@ -1246,7 +1225,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   if (e.target.id === "em") sendLink();
   else if (e.target.id === "otp") document.querySelector('[data-act="verifyCode"]')?.click();
-  else if (e.target.id === "pw") document.querySelector('[data-act="pwSignIn"]')?.click();
   else if (e.target.id === "su") document.querySelector('[data-act="sleeperFind"]')?.click();
   else if (e.target.id === "tn") document.querySelector('[data-act="saveTeam"],[data-act="saveTeamSettings"]')?.click();
 });

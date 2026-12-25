@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="stylesheet" href="styles.css?v=23">
   <link rel="stylesheet" href="../site.css?v=2">
 </head>
 <body>
@@ -91,7 +91,6 @@
       <button type="button" role="tab" data-scoring="espn" aria-selected="true">ESPN</button>
       <button type="button" role="tab" data-scoring="yahoo" aria-selected="false">Yahoo</button>
       <button type="button" role="tab" data-scoring="sleeper" aria-selected="false">Sleeper</button>
-      <button type="button" class="tab-custom" data-custom aria-haspopup="dialog">Custom <span class="beta">Beta</span></button>
     </div>
       <div class="controls">
         <label class="league-pick" id="leaguePick" hidden>League <select></select></label>
@@ -145,7 +144,7 @@
     <p><b>Fewest D/ST points allowed per game:</b> Lions (0.5), 49ers (1.4), Chiefs (2.1), Bills (2.5), Jaguars (2.6).</p>
 
     <h3>All 32 defenses</h3>
-    <div class="tbl-wrap">
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="All 32 defenses">
       <table class="tbl glance-tbl">
         <thead><tr><th>Rank</th><th>D/ST</th><th>Season pts</th><th>Per game</th><th>Week 16</th><th>Rest of season</th><th>Playoffs</th></tr></thead>
         <tbody>
@@ -263,12 +262,7 @@
     <div id="detailBody"></div>
   </dialog>
 
-  <dialog id="customDialog" class="detail custom" aria-labelledby="customTitle">
-    <button type="button" class="d-close c-close" aria-label="Close">✕</button>
-    <div id="customBody"></div>
-  </dialog>
-
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
   <script src="ads.js?v=20"></script>
 </body>
 </html>

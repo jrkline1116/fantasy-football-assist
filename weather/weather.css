@@ -1,4 +1,4 @@
-:root{--bg:#eef1f4;--surface:#fff;--ink:#17202b;--muted:#566270;--line:#d9dfe6;--focus:#2f6fd6;--bad:#b3261e;--warn:#8a4b00;--warn-bg:#fff0d6;--good:#1b6e34;--good-bg:#e4f4e9;--on:#fff;--head:#1f2a37;color-scheme:light}
+:root{--bg:#eef1f4;--surface:#fff;--ink:#17202b;--muted:#566270;--line:#d9dfe6;--focus:#235fc0;--bad:#b3261e;--warn:#8a4b00;--warn-bg:#fff0d6;--good:#1b6e34;--good-bg:#e4f4e9;--on:#fff;--head:#1f2a37;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#0f151c;--surface:#18212b;--ink:#e7edf3;--muted:#9eabb8;--line:#2f3b49;--focus:#79a8ff;--bad:#ff8a80;--warn:#f3ba5e;--warn-bg:#3a2c14;--good:#6bdb92;--good-bg:#183324;--on:#0f151c;--head:#e7edf3;color-scheme:dark}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Barlow,"Segoe UI",Roboto,sans-serif}
@@ -39,3 +39,6 @@ th,td{padding:8px 8px 8px 0;text-align:left;border-top:1px solid var(--line);whi
 #mine>p{margin:14px 0 0}.minebox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 8px;margin-top:18px}.minebox h2{margin:0 0 6px}.minebox p{margin:4px 0}.minebox ul{list-style:none;padding:0;margin:0}.minebox li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.minebox li>span:nth-child(2){flex:1 1 220px}.minebox small,.yours small{color:var(--muted);font-size:14px}
 .linkish{border:0;background:none;color:var(--focus);font-weight:600;min-height:44px;padding:0;cursor:pointer}.only{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);margin-top:6px}.only input{width:20px;height:20px}
 .yours{list-style:none;padding:0;margin:0}.yours li{padding:6px 0;border-top:1px solid var(--line)}.yours span{display:block;color:var(--muted);font-size:14.5px}
+
+/* hold the space until games load, so the page does not jump */
+#games:has(.loading){min-height:100vh}#weeks:empty{min-width:200px;min-height:48px}
