@@ -9,6 +9,9 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#15202b">
+  <meta name="apple-mobile-web-app-title" content="Football Assist">
 <link rel="stylesheet" href="site.css?v=1">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Fantasy Football Assist", "url": "https://fantasyfootballassist.com/"}</script>
 <meta name="description" content="Six free fantasy football tools: injury alerts, defense streaming, RB handcuffs, game weather, points to win and league history. Use them without an account, or link your league.">
@@ -48,17 +51,19 @@ h1,h2,h3{font-family:var(--cond);line-height:1.05;margin:0;text-wrap:balance}h2{
 .tk{opacity:.45;text-decoration:line-through}
 @media(min-width:720px){.tool{grid-template-columns:1.15fr 1fr}}
 .wxs{display:grid;grid-template-columns:1fr auto auto auto;gap:8px 14px;align-items:center}.wxs .a,.wxs .b,.wxs .c{padding:4px 10px;border-radius:4px;text-align:center;font-weight:600}
-#link{background:var(--soft)}
-.ways{display:grid;gap:0 40px;margin-top:20px}.ways div{border-top:3px solid var(--brand);padding:14px 0 20px}
-@media(min-width:720px){.ways{grid-template-columns:repeat(3,1fr)}}
-#extension{display:grid;gap:24px 56px;margin-top:28px}@media(min-width:720px){#extension{grid-template-columns:1fr 1.2fr}}
-ol{margin:0;padding-left:26px}ol li{padding:0 0 18px 8px}ol li::marker{font:700 24px var(--cond);color:var(--brand)}ol b{display:block;font-size:18px}
+#how-to{background:var(--soft)}
+.jump{display:flex;flex-wrap:wrap;gap:0 24px}.jump a{display:flex;align-items:center;min-height:44px;font-weight:600}
+.big{font-size:32px;margin-top:20px}#phone{border-top:1px solid var(--line);margin-top:36px;padding-top:12px}
+h4{font:700 25px/1.1 var(--cond);margin:0}
+.how3{display:grid;gap:28px 40px;margin-top:20px}.how3>div{border-top:3px solid var(--brand);padding-top:14px}
+@media(min-width:860px){.how3{grid-template-columns:repeat(3,1fr)}.how3.two{grid-template-columns:repeat(2,1fr)}}
+ol{margin:14px 0 0;padding-left:26px}ol li{padding:0 0 18px 8px}ol li::marker{font:700 24px var(--cond);color:var(--brand)}ol b{display:block;font-size:18px}
 details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:48px}details p{margin-top:0}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header class="ffa-head"><a class="ffa-logo" href="./"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="https://fantasyinjuryassist.com/">Injury</a><a href="defense/">Defense</a><a href="handcuffs/">Handcuff</a><a href="weather/">Weather</a><a href="./#points-to-win">Points to Win</a><a href="https://fantasyleaguehistoryassist.com/">League History</a><a href="guides/">Guides</a></nav></header>
+<header class="ffa-head"><a class="ffa-logo" href="./"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="https://fantasyinjuryassist.com/">Injury</a><a href="defense/">Defense</a><a href="handcuffs/">Handcuff</a><a href="weather/">Weather</a><a href="./#points-to-win">Points to Win</a><a href="https://fantasyleaguehistoryassist.com/">League History</a><a href="guides/">Guides</a><a href="./#how-to">How to</a></nav></header>
 <section class="hero band">
  <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 600" aria-hidden="true"><g fill="#fff" opacity=".045"><path d="M0 0h200v600H0zM400 0h200v600H400zM800 0h200v600H800z"/></g><g stroke="#fff" opacity=".2" stroke-width="4"><path d="M200 0v600M400 0v600M600 0v600M800 0v600M1000 0v600"/><path stroke-dasharray="4 36" stroke-width="18" d="M0 205h1200M0 395h1200"/></g></svg>
  <div class="in"><div>
@@ -108,25 +113,63 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:600;
   <div class="pic"><div class="r"><span>Manager A</span><div class="bar"><i style="width:100%"></i></div><span>4</span></div><div class="r"><span>Manager B</span><div class="bar"><i style="width:50%"></i></div><span>2</span></div><div class="r"><span>Manager C</span><div class="bar"><i style="width:25%"></i></div><span>1</span></div><p class="small">Sample league titles</p></div></article>
 </div></section>
 
-<section class="band" id="link"><div class="in">
- <h2>Link your league once, use it everywhere</h2>
- <p>You never have to link a league. If you do, every tool can use your roster and see who's already taken.</p>
- <div class="ways">
-  <div><h3>ESPN</h3><p>Use our free Chrome extension on a computer. Steps are below.</p></div>
-  <div><h3>Sleeper</h3><p>Enter your username and pick your leagues. Nothing to install.</p></div>
-  <div><h3>Yahoo</h3><p>Sign in on Yahoo's own page and approve read access. Nothing to install.</p></div>
+<section class="band" id="how-to"><div class="in">
+ <h2>How to</h2>
+ <p class="jump"><a href="#link">Link your league</a><a href="#phone">Put it on your phone</a></p>
+
+ <div id="link">
+  <h3 class="big">Link your league</h3>
+  <p>You never have to link a league. If you do, every tool can use your roster and see who's already taken. Pick where your league plays:</p>
+  <div class="how3">
+   <div><h4>ESPN</h4>
+    <p>Do this once on a computer. After that, your league works on your phone too.</p>
+    <ol>
+     <li><b>Add the extension</b>Open this page in Chrome on a computer, click Add to Chrome, then Add extension.</li>
+     <li><b>Pin it</b>Click the puzzle piece at the top right of Chrome, then the pin next to Fantasy Assist: ESPN Connect.</li>
+     <li><b>Open your ESPN league</b>Sign in at fantasy.espn.com and open your league's page.</li>
+     <li><b>Click the extension</b>It finds the league you have open. On another ESPN page, pick your league from the list.</li>
+     <li><b>Send it here</b>Choose Fantasy Football Assist, then pick your team. Repeat for other ESPN leagues.</li>
+    </ol>
+    <span class="btn off">Add to Chrome: coming soon</span></div>
+   <div><h4>Sleeper</h4>
+    <p>Works on a phone or computer. Nothing to install.</p>
+    <ol>
+     <li><b>Choose Sleeper</b>Tap Link a league, then Sleeper.</li>
+     <li><b>Enter your username</b>Use your Sleeper username, not your email. Tap Find my leagues.</li>
+     <li><b>Pick your league</b>Tap Link next to it, then choose your team. Repeat for other leagues.</li>
+    </ol></div>
+   <div><h4>Yahoo</h4>
+    <p>Works on a phone or computer. Nothing to install.</p>
+    <ol>
+     <li><b>Choose Yahoo</b>Tap Link a league, then Yahoo.</li>
+     <li><b>Sign in on Yahoo's page</b>Tap Agree to let the site read your fantasy leagues. We never see your Yahoo password.</li>
+     <li><b>Pick your league</b>Come back here, tap Link next to it, then choose your team.</li>
+    </ol></div>
+  </div>
  </div>
- <div id="extension"><div><h2>Connect ESPN with Chrome</h2>
-  <p>ESPN doesn't offer a "sign in with ESPN" button for other sites, so the extension makes the connection for you.</p>
-  <p>You need a computer for this part. After that, your league works on your phone too.</p>
-  <span class="btn off">Add to Chrome: coming soon</span></div>
-  <ol>
-   <li><b>Add the extension</b>On a computer, open this page in Chrome, click Add to Chrome, then Add extension.</li>
-   <li><b>Pin it</b>Click the puzzle piece at the top right of Chrome, then the pin next to Fantasy Assist: ESPN Connect.</li>
-   <li><b>Open your ESPN league</b>Sign in at fantasy.espn.com and open your league's page.</li>
-   <li><b>Click the extension</b>It finds the league you have open. If you're on another ESPN page, pick your league from the list.</li>
-   <li><b>Send it here</b>Choose Fantasy Football Assist, then pick your team. Repeat for any other ESPN leagues.</li>
-  </ol></div>
+
+ <div id="phone">
+  <h3 class="big">Put it on your phone like an app</h3>
+  <p>There's no app store download. Add the site to your home screen and it gets its own icon and opens full screen.</p>
+  <div class="how3 two">
+   <div><h4>iPhone</h4>
+    <p>You need to do this to get alerts. They don't work in a regular Safari tab.</p>
+    <ol>
+     <li><b>Open this site in Safari</b>Links opened inside other apps may not show the option.</li>
+     <li><b>Tap Share</b>It's the square with an up arrow. If you don't see it, tap the three dots by the address bar first.</li>
+     <li><b>Tap Add to Home Screen</b>Scroll down to find it. Leave Open as Web App on if you see it, then tap Add.</li>
+     <li><b>Open it from your home screen</b>If you use alerts, sign in again there, then turn on notifications.</li>
+    </ol></div>
+   <div><h4>Android</h4>
+    <p>Alerts also work in Chrome without this, but the icon is handy.</p>
+    <ol>
+     <li><b>Open this site in Chrome</b>Other browsers have similar steps.</li>
+     <li><b>Tap the three dots</b>They're at the top right.</li>
+     <li><b>Tap Add to Home screen</b>Then tap Install.</li>
+     <li><b>Open it from your home screen</b>If you use alerts, turn on notifications when asked.</li>
+    </ol></div>
+  </div>
+ </div>
 </div></section>
 
 <section class="band"><div class="in"><h2 style="margin-bottom:20px">Questions</h2>
@@ -134,10 +177,10 @@ details{border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:600;
  <details><summary>Can it change my lineup?</summary><p>No. It only reads your league. You make every move yourself in ESPN, Sleeper or Yahoo.</p></details>
  <details><summary>Does the extension see my ESPN password?</summary><p>No. It uses the ESPN sign-in already in your browser to read your league. That sign-in is stored encrypted so your league can stay up to date.</p></details>
  <details><summary>Can I install the extension on my phone?</summary><p>No, you need Chrome on a computer to connect. Once your league is linked, use the site on any device.</p></details>
- <details><summary>How do alerts work on my phone?</summary><p>On Android, open the site in Chrome and turn on notifications. On iPhone, open it in Safari, tap Share, then Add to Home Screen, and turn on notifications from there.</p></details>
+ <details><summary>How do alerts work on my phone?</summary><p>On Android, turn on notifications in Chrome. On iPhone, add the site to your home screen first. <a href="#phone">See the steps</a>.</p></details>
 </div></section>
 <footer class="ffa-foot">
-    <nav aria-label="Footer"><a href="./">Home</a><a href="guides/">Guides</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy policy</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
+    <nav aria-label="Footer"><a href="./">Home</a><a href="guides/">Guides</a><a href="./#how-to">How to</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy policy</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
     <p>Not affiliated with the NFL, ESPN, Yahoo or Sleeper.</p>
   </footer>
 </body>
