@@ -5,9 +5,9 @@
 // TESTING ADDRESS. Before publishing, change to "https://fantasyfootballassist.com/".
 const SITE = "https://jrkline1116.github.io/fantasy-football-assist/";
 const APPS = [
-  { id: "injury", name: "Injury Assist", blurb: "Injury alerts for your team", icon: "icons/app-injury.png",
+  { id: "injury", name: "Fantasy Football Assist", blurb: "Link it for every tool (free account)", icon: "icons/app-injury.png",
     url: SITE + "app/", key: "espn" },
-  { id: "history", name: "League History", blurb: "All-time standings, records and head-to-head", icon: "icons/app-history.png",
+  { id: "history", name: "League History only", blurb: "See past seasons without an account", icon: "icons/app-history.png",
     url: SITE + "league-history/", key: "espnlink" },
 ];
 const ESPN = "https://fantasy.espn.com/football/";

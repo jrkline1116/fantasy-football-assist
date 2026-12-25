@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Fantasy Assist: ESPN Connect",
   "short_name": "ESPN Connect",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Link your ESPN fantasy football league to Fantasy Football Assist in one click.",
   "homepage_url": "https://jrkline1116.github.io/fantasy-football-assist/",
   "action": {

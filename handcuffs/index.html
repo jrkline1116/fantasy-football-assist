@@ -250,7 +250,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
 
   <section class="panel mine" id="mine" aria-label="Your backs">
     <div class="mine-top"><h2>Your backs</h2><label id="leaguePick" hidden>League <select></select></label></div>
-    <p class="hint" id="mineNote"><a href="../#link">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
+    <p class="hint" id="mineNote"><a href="../app/#link">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
     <ul class="plist" id="mineList"></ul>
   </section>
 
@@ -323,7 +323,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
   <div class="foot"><p id="footNote"></p></div>
 </div>
 <footer class="ffa-foot">
-    <nav aria-label="Footer"><a href="../">Home</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a><a href="../about.html">About</a><a href="../contact.html">Contact</a><a href="../privacy.html">Privacy policy</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
+    <nav aria-label="Footer"><a href="../">Home</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a><a href="../about.html">About</a><a href="../contact.html">Contact</a><a href="../privacy.html">Privacy policy</a><a href="../terms.html">Terms</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
     <p>Not affiliated with the NFL, ESPN, Yahoo or Sleeper.</p>
   </footer>
 
@@ -526,7 +526,7 @@ render();
 </script>
 <script type="module">
 // Your backs: for each running back you roster in a linked league, who's next and is he available.
-import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=2';
+import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=3';
 const $ = (id) => document.getElementById(id), nfl = (t) => ({ WAS: 'WSH', LA: 'LAR', JAC: 'JAX' }[t] ?? t);
 const key = (p) => `${normName(p.name)}|${nfl(p.team)}`;
 const backs = new Map(DATA.teams.flatMap((t) => [...t.backs, ...(t.out || [])].map((p) => [key(p), { p, t }])));
@@ -548,7 +548,7 @@ try {
   if (me) {
     $('mineNote').textContent = 'Checking your leagues…';
     const all = await linkedLeagues(me.sb);
-    if (!all.length) $('mineNote').innerHTML = '<a href="../#link">Link a league</a> to see the backup for each of your running backs.';
+    if (!all.length) $('mineNote').innerHTML = '<a href="../app/#link">Link a league</a> to see the backup for each of your running backs.';
     else {
       const sel = $('leaguePick').querySelector('select');
       sel.replaceChildren(...all.map((l) => new Option(leagueLabel(l, all), l.teamId)));

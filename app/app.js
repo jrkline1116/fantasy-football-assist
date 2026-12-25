@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.0.1"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.1.0"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -56,12 +56,13 @@ function readHash() {
     } catch { S.pendingEspn = { bad: true }; }
     history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; return;
   }
+  if (h === "link") { S.pendingLink = true; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; return; }
   if (m) { S.pendingJoin = m[1]; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; }
   else if (y) { S.pendingYahoo = { err: y[2] ? decodeURIComponent(y[2]) : "" }; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; }
   else S.view = ["teams", "alerts", "report", "settings"].includes(h) ? h : "teams";
 }
 readHash();
-window.addEventListener("hashchange", () => { readHash(); if (S.loaded) { render(); if (S.pendingJoin) joinDlg(); else if (S.pendingYahoo) yahooReturn(); else if (S.pendingEspn) espnFromBookmark(); } });
+window.addEventListener("hashchange", () => { readHash(); if (S.loaded) { render(); if (S.pendingJoin) joinDlg(); else if (S.pendingYahoo) yahooReturn(); else if (S.pendingEspn) espnFromBookmark(); else if (S.pendingLink) linkLeagueDlg(); } });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !S.loaded) return;
   if (S.yahooWaiting && dlg.open) return yahooDlg(); // back from Yahoo's sign-in page
@@ -74,7 +75,7 @@ setInterval(() => { if (document.visibilityState === "visible" && S.loaded && !u
 function renderSignIn(msg) {
   $("nav").hidden = true; $("tabs").innerHTML = "";
   const y = S.pendingYahoo;
-  $("view").innerHTML = `${y ? `<div class="panel note" style="margin-top:8px">${y.err ? `Yahoo sign-in didn't finish: ${esc(y.err)}` : "<b>Yahoo is connected.</b>"} Close this window to go back to the app${y.err ? " and try again" : ", where your Yahoo leagues are ready to link"}.</div>` : ""}<div class="panel setting" id="signin" style="margin-top:8px">
+  $("view").innerHTML = `${S.pendingLink ? `<div class="panel note" style="margin-top:8px"><b>Sign in to link your league.</b> Your leagues are saved to a free account, so every tool on this site can use them.</div>` : ""}${y ? `<div class="panel note" style="margin-top:8px">${y.err ? `Yahoo sign-in didn't finish: ${esc(y.err)}` : "<b>Yahoo is connected.</b>"} Close this window to go back to the app${y.err ? " and try again" : ", where your Yahoo leagues are ready to link"}.</div>` : ""}<div class="panel setting" id="signin" style="margin-top:8px">
     <h2>Sign in or create your account</h2><p class="sub">Free. We'll email you a 6-digit code. No password needed.</p>
     <label class="f" for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(localStorage.getItem("fit-email") || "")}">
     <div class="actions"><button class="btn" data-act="sendLink">Email me a code</button></div>
@@ -162,6 +163,7 @@ async function loadAll() {
     if (S.pendingJoin) joinDlg();
     else if (S.pendingYahoo) yahooReturn();
     else if (S.pendingEspn) espnFromBookmark();
+    else if (S.pendingLink) linkLeagueDlg();
   } catch (e) { showError(e); }
 }
 async function ensureSettings() {
@@ -572,6 +574,19 @@ function newTeamDlg() {
       <button class="btn ghost" data-act="manualTeam">Enter a team by hand</button>
     </div>`);
 }
+// One place to link a league, opened from any tool with app/#link
+function linkLeagueDlg() {
+  S.pendingLink = false;
+  if (!canAddTeam()) return upgradeDlg();
+  openDlg(`<h3>Link a league</h3><p class="sub">Link it once. Injury, Defense, Handcuff, Weather, Points to Win and League History can all use it. Where does your league play?</p>
+    <div class="actions" style="flex-direction:column;align-items:stretch">
+      <button class="btn" data-act="linkEspn">ESPN</button>
+      <button class="btn" data-act="linkSleeper">Sleeper</button>
+      <button class="btn ghost" data-act="yahooSoon">Yahoo (coming later)</button>
+      <button class="btn ghost" data-act="joinManual">I have an invite link</button>
+    </div>
+    <p class="sub"><a href="../#link">Step-by-step help</a></p>`);
+}
 function manualTeamDlg() {
   openDlg(`<h3>New team</h3><p class="sub">Name it after the league so alerts are easy to tell apart.</p>
     <label class="f" for="tn">Team name</label><input type="text" id="tn" placeholder="Work league" maxlength="40">
@@ -971,13 +986,14 @@ function rulePreview() {
 /* ---------------- push ---------------- */
 async function registerSW() {
   if (!("serviceWorker" in navigator)) return;
+  const updating = !!navigator.serviceWorker.controller;
   try {
     const reg = await navigator.serviceWorker.register("sw.js");
     const watch = (w) => w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) { S.waitingSW = w; renderBanner(); } });
     if (reg.waiting && navigator.serviceWorker.controller) { S.waitingSW = reg.waiting; renderBanner(); }
     reg.addEventListener("updatefound", () => watch(reg.installing));
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
-    let reloading = false;
+    let reloading = !updating; // a first visit has nothing to update, and reloading would drop invite links and ESPN logins
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
   } catch (e) { console.warn("service worker", e); }
 }

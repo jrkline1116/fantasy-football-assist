@@ -1,8 +1,8 @@
 // Points to Win page. Targets are saved in this browser. While the page is open it reads
 // live box scores straight from ESPN. For people who are signed in,
 // targets are also saved to the server, which sends alerts with the page closed.
-import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=2';
-import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=1';
+import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=3';
+import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=2';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const KEY = 'ptw-targets';
@@ -105,7 +105,7 @@ function renderAuto(err) {
   const box = $('autoBox');
   box.hidden = !S.acct;
   if (!S.acct) return;
-  if (!S.linked) { box.innerHTML = '<a href="../#link">Link a league</a> and targets can be set for you.'; return; }
+  if (!S.linked) { box.innerHTML = '<a href="../app/#link">Link a league</a> and targets can be set for you.'; return; }
   const c = S.cfg, row = (k, on, label) => `<label class="check"><input type="checkbox" data-cfg="${k}" ${on ? 'checked' : ''}> ${label}</label>`;
   box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When one side of your matchup is finished, a target appears here with your league's own scoring. ESPN and Sleeper leagues.</p>${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points")}` : '')
     + (err ? '<p class="err" role="alert">That didn\'t save. Try again.</p>' : '');
@@ -186,10 +186,13 @@ function card(t) {
     <div class="meter ${tone}" role="img" aria-label="${fmt(ev.total)} of ${fmt(ev.need)} points"><i style="width:${pct}%"></i></div>
     <p class="line ${tone}">${esc(line)}${ev.live ? ' <small>unofficial</small>' : ''}</p>
     <ul>${ev.rows.map((r) => `<li><span><b>${esc(r.name)}</b> <small>${esc(r.pos)}, ${esc(r.team)}</small></span><small>${esc(rowState(r))}</small><b class="pts">${fmt(r.points)}</b></li>`).join('')}</ul>
-    <footer><small>${t.auto ? `${esc(t.auto.league)}, Week ${t.auto.week}` : rulesText(t.rules)}</small>${t.auto ? '' : '<button type="button" data-act="edit">Edit</button>'}<button type="button" data-act="remove">Remove</button></footer>
+    <footer><small>${t.auto ? `${esc(t.auto.league)}, Week ${t.auto.week}` : rulesText(t.rules, t.players)}</small>${t.auto ? '' : '<button type="button" data-act="edit">Edit</button>'}<button type="button" data-act="remove">Remove</button></footer>
   </article>`;
 }
-const rulesText = (r) => `${r.rec === 1 ? 'PPR' : r.rec === 0.5 ? 'Half PPR' : 'Standard'}, ${r.passTd}-point passing TDs`;
+const isDst = (p) => String(p.id).startsWith('dst:');
+const dstText = (r) => (r.dst === 'yahoo' ? 'Yahoo or Sleeper defense scoring' : 'ESPN defense scoring');
+const rulesText = (r, ps = []) => ps.length && ps.every(isDst) ? dstText(r) : offText(r) + (ps.some(isDst) ? `, ${dstText(r)}` : '');
+const offText = (r) => `${r.rec === 1 ? 'PPR' : r.rec === 0.5 ? 'Half PPR' : 'Standard'}, ${r.passTd}-point passing TDs`;
 
 function render() {
   $('list').innerHTML = S.targets.length ? S.targets.map(card).join('')
@@ -225,6 +228,7 @@ function drawForm() {
     ${seg('rec', d.rules.rec, [[1, 'PPR'], [0.5, 'Half PPR'], [0, 'Standard']], 'Points per catch')}
     ${seg('passTd', d.rules.passTd, [[4, '4 points'], [6, '6 points']], 'Passing touchdown')}
     ${seg('int', d.rules.int, [[-2, '−2'], [-1, '−1']], 'Interception thrown')}
+    <div id="dstRules">${seg('dst', d.rules.dst ?? 'espn', [['espn', 'ESPN'], ['yahoo', 'Yahoo or Sleeper']], 'Team defense scoring')}<p class="hint">Points can go down as a defense gives up points and yards.</p></div>
     <label class="check"><input type="checkbox" id="oClose" ${d.opts.close ? 'checked' : ''}> Tell me when it's within 3 points</label>
     <label class="check"><input type="checkbox" id="oTie" ${d.opts.tie !== false ? 'checked' : ''}> Tell me when it's tied</label>
     <p class="err" id="err" role="alert"></p>
@@ -237,6 +241,7 @@ function hints() {
   $('needHint').textContent = `Without these players, ${theirs ? 'you lead 102 to 88' : 'you trail 102 to 88'}? Enter 14. If they've already started, count the points they have now too.`;
 }
 function picked() {
+  $('dstRules').hidden = !S.draft.players.some(isDst);
   $('picked').innerHTML = S.draft.players.map((p) => `<span class="pick">${esc(p.name)} <small>${esc(p.pos)}, ${esc(p.team)}</small><button type="button" data-drop="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('');
 }
 async function players() {
@@ -247,17 +252,18 @@ async function players() {
       S.rosters.set(id, (await Promise.all([g.away, g.home].map(async (t) => ({ team: t, list: (await getJson(`/teams/${t.id}/roster`)).athletes
         .flatMap((x) => x.items ?? [x]).filter((a) => POS.has(a.position?.abbreviation))
         .map((a) => ({ id: String(a.id), name: a.displayName, pos: a.position.abbreviation === 'PK' ? 'K' : a.position.abbreviation, team: t.abbr, game: id }))
-        .sort((a, b) => a.pos.localeCompare(b.pos) || a.name.localeCompare(b.name)) })))));
+        .sort((a, b) => a.pos.localeCompare(b.pos) || a.name.localeCompare(b.name))
+        .concat({ id: `dst:${t.abbr}`, name: `${t.name} D/ST`, pos: 'D/ST', team: t.abbr, game: id }) })))));
     }
     if ($('gameSel')?.value !== id) return;
-    $('playerSel').innerHTML = '<option value="">Add a player…</option>' + S.rosters.get(id).map((r) => `<optgroup label="${esc(r.team.name)}">${r.list.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.pos})</option>`).join('')}</optgroup>`).join('');
+    $('playerSel').innerHTML = '<option value="">Add a player…</option>' + S.rosters.get(id).map((r) => `<optgroup label="${esc(r.team.name)}">${r.list.map((p) => `<option value="${p.id}">${esc(p.name)}${isDst(p) ? '' : ` (${p.pos})`}</option>`).join('')}</optgroup>`).join('');
   } catch (e) { console.error(e); if ($('playerSel')) $('playerSel').innerHTML = '<option value="">Players didn\'t load. Pick the game again.</option>'; }
 }
 function keepTyped() { // redraws must not lose what was typed
   const d = S.draft, val = (n2) => Number(document.querySelector(`input[name=${n2}]:checked`).value);
   d.side = document.querySelector('input[name=side]:checked').value;
   d.need = $('need').value.trim(); d.name = $('tname').value.trim();
-  d.rules = { rec: val('rec'), passTd: val('passTd'), int: val('int') };
+  d.rules = { rec: val('rec'), passTd: val('passTd'), int: val('int'), dst: document.querySelector('input[name=dst]:checked').value };
   d.opts = { close: $('oClose').checked, closeAt: 3, tie: $('oTie').checked };
 }
 function submit() {

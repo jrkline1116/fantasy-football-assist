@@ -149,7 +149,41 @@
   });
 
   /* ---------------- server ---------------- */
+  // Leagues linked on this site can use the ESPN login saved there. The login stays on the server.
+  const via = () => store.get("flha:via", {});
+  let acctP = null;
+  const acct = () => (acctP ??= import("../account.js?v=3").then((m) => m.account()));
+  async function linkedCall(action, payload) {
+    const me = await acct();
+    if (!me) { const e = new Error("Sign in on the Injury page to update this league."); e.private = true; throw e; }
+    const { data, error } = await me.sb.functions.invoke("api", { body: { action: "leagueHistory", call: action, ...payload } });
+    if (error) {
+      let b = null; try { b = await error.context.json(); } catch { /* not json */ }
+      const e = new Error(b?.error || "Couldn't reach the server. Check your connection and try again."); e.private = !!b?.private; throw e;
+    }
+    return data;
+  }
+  async function loadLinked(teamId) {
+    showLoading("Loading every season from ESPN… (big leagues take 10–20 seconds)");
+    try {
+      const L = fromServer(await linkedCall("load", { teamId }));
+      store.set("flha:via", { ...via(), [L.slug]: teamId });
+      saveLocal(L); S.showShare = true; openLeague(L); fetchMoves();
+    } catch (e) { renderLanding({ notice: e.message }); }
+  }
+  async function showLinked() {
+    if (!Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k))) return;
+    try {
+      const me = await acct(); if (!me) return;
+      const { data, error } = await me.sb.functions.invoke("api", { body: { action: "linkedLeagues" } });
+      if (error) throw error;
+      const box = $("linked"); if (!box || !data.leagues.length) return;
+      box.innerHTML = `<h2>Your linked leagues</h2><div class="panel pad list">${data.leagues.map((l) => `<div class="item"><span><b>${esc(l.league)}</b> <span class="tag">${l.platform === "espn" ? "ESPN" : "Sleeper"}</span></span><button class="btn small" data-act="openLinked" data-platform="${esc(l.platform)}" data-team="${esc(l.teamId)}" data-id="${esc(l.externalId)}">Open</button></div>`).join("")}</div>`;
+    } catch (e) { console.error(e); }
+  }
+
   async function api(action, payload = {}) {
+    if (["refresh", "moves"].includes(action) && !payload.espn_s2 && via()[payload.slug]) return linkedCall(action, { ...payload, teamId: via()[payload.slug] });
     if (!CFG.SUPABASE_URL) throw new Error("The site isn't connected to its server yet (config.js).");
     let res;
     try {
@@ -352,6 +386,7 @@
 
       ${p?.bad ? `<p class="warnbox">ESPN didn't send a complete login. Open your league on fantasy.espn.com while signed in, then click the bookmark or extension again.</p>` : ""}
 
+      <div id="linked"></div>
       <div class="connect">
         <div class="panel">
           <div class="plat"><span class="dot sl">S</span><h3 style="margin:0">Sleeper</h3></div>
@@ -402,7 +437,7 @@
       <section class="faq">
         <h2>Questions</h2>
         <details><summary>How do I see my fantasy league's history?</summary><p>Enter your Sleeper username (or league ID), or paste your ESPN league's web address, and tap Load. Every past season loads automatically, back to the year your league started, and you get a link to share with the league.</p></details>
-        <details><summary>Does it work with private ESPN leagues?</summary><p>Yes. Either ask your commissioner to make the league viewable to the public (30 seconds in ESPN's League Manager tools), or use the one-click bookmark on a computer. Your ESPN login is used only to read the league and is never saved on our server.</p></details>
+        <details><summary>Does it work with private ESPN leagues?</summary><p>Yes. Either ask your commissioner to make the league viewable to the public (30 seconds in ESPN's League Manager tools), or use the one-click bookmark on a computer. Your ESPN login is used only to read the league, and this page never saves it on our server. If you linked the league to your account on this site, the login you saved there is used.</p></details>
         <details><summary>Does my whole league need to sign up?</summary><p>No. One person loads the league and shares the link. Everyone else just opens it on any phone or computer, no account or login needed.</p></details>
         <details><summary>What stats does it show?</summary><p>All-time standings and record, average finish, titles, playoff trips, points for and against (with per-game averages), head-to-head records against every manager, all-play record and luck, the league record book, every draft, final rosters, trades and waiver pickups.</p></details>
         <details><summary>A leaguemate changed accounts. Can I combine them?</summary><p>Yes. Open Managers, then merge the old account into the new one. Their records combine, and the change shows for everyone with the link (and can be undone).</p></details>
@@ -417,6 +452,7 @@
         <li><a href="../guides/fantasy-league-stats-glossary.html">League history stats glossary</a></li>
         <li><a href="../guides/fantasy-league-record-book.html">What belongs in a league record book</a></li>
       </ul></section>`;
+    showLinked();
   }
 
   /* ---------------- sharing ---------------- */
@@ -1003,7 +1039,7 @@
     const L = S.league;
     if (!L || isDemo() || S.movesBusy || !(L.movesPending > 0)) return;
     const cr = savedCreds(L.slug);
-    if (L.isPrivate && !cr) return;
+    if (L.isPrivate && !cr && !via()[L.slug]) return;
     S.movesBusy = true; render();
     let stuck = 0;
     try {
@@ -1541,6 +1577,7 @@
             replaceLeague(L); toast("Undone for everyone"); return historyDlg();
           } catch (err) { a.disabled = false; a.textContent = "Undo back to here"; return toast(`Couldn't undo: ${err.message}`); }
         }
+        case "openLinked": return a.dataset.platform === "espn" ? loadLinked(a.dataset.team) : loadLeague("sleeper", a.dataset.id);
         case "openRecent": return openSlug(a.dataset.slug);
         case "dYear": S.dYear = Number(a.dataset.y); return render();
         case "dView": S.dView = a.dataset.v; return render();

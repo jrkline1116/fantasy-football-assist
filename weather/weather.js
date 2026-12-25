@@ -41,7 +41,7 @@ export const STADIUMS = {
 // game outside the US, where the National Weather Service has no forecast.
 export const NEUTRAL = {};
 
-import { account, hasSession, myPlayers, signInUrl } from '../account.js?v=2';
+import { account, hasSession, myPlayers, signInUrl } from '../account.js?v=3';
 
 const HOUR = 3600e3, GAME_HOURS = 4, GAME_MS = 4.5 * HOUR;
 const NWS = 'https://api.weather.gov';
