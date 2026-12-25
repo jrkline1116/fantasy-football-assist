@@ -31,7 +31,8 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
 2. Add a `CNAME` file containing `fantasyfootballassist.com`.
 3. Make the linked-league lines on the home page true, or take them out. Defense and Handcuff can't use a linked league yet.
    The How to section describes a "Link a league" button that isn't built yet. Match its wording to the finished screens.
-4. Finish `privacy.html` (accounts, alerts, stored ESPN sign-ins, Yahoo, share links, ads).
+4. Finish `privacy.html` (accounts, alerts, stored ESPN sign-ins, share links, ads).
+   Launch without Yahoo linking. It needs Yahoo's written approval first.
 5. Set up an email address on the new domain. Contact still uses support@fantasydefenseassist.com.
 6. Turn ads on in `defense/ads.js` once AdSense approves the domain.
 7. Redirect old addresses page by page. Guides moved from `/guide-NAME.html` to `/guides/NAME.html`.
