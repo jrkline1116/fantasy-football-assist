@@ -214,6 +214,13 @@ async function main() {
     throw new Error(`${incomplete}/${scored} games missing stats; ESPN's format may have changed. Not writing data.`);
   }
 
+  // From March until the NFL releases the schedule, ESPN has little or nothing for the new season.
+  // Keep last season's final ranks up instead of publishing an empty page.
+  if (schedule.length < 200) {
+    console.log(`Only ${schedule.length} games listed for ${SEASON}. Leaving data unchanged.`);
+    return;
+  }
+
   const pending = schedule.filter((g) => !g.completed).map((g) => g.week);
   const currentWeek = pending.length ? Math.min(...pending) : WEEKS;
 

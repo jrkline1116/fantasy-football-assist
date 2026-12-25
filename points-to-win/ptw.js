@@ -218,7 +218,7 @@ function drawForm() {
     <p class="hint" id="sideHint"></p>
     <label class="f" for="gameSel">Players still to finish</label>
     ${open.length ? `<select id="gameSel">${open.map((g) => `<option value="${g.id}" ${g.id === d.game ? 'selected' : ''}>${esc(g.away.name)} at ${esc(g.home.name)}, ${g.state === 'in' ? 'live now' : time(g.at)}</option>`).join('')}</select>
-    <select id="playerSel" aria-label="Player"><option value="">Loading players…</option></select>` : '<p class="hint">No games are left this week. Check back when the next week starts.</p>'}
+    <select id="playerSel" aria-label="Player"><option value="">Loading players…</option></select>` : '<p class="hint">There are no games to pick from right now. Check back closer to the next kickoff.</p>'}
     <div id="picked"></div>
     <label class="f" for="need">Points they need in total</label>
     <input id="need" type="number" inputmode="decimal" step="0.01" min="0" max="500" value="${esc(d.need)}" placeholder="14">

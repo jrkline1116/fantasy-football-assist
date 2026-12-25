@@ -534,6 +534,7 @@ document.querySelector('.panels').addEventListener('click', e => {});
 
 const partial = DATA.partial_week.length && DATA.partial_week.length < 28 ? ` (Week ${DATA.through_week}: ${DATA.partial_week.join(', ')} so far)` : '';
 document.getElementById('sub').textContent = `${DATA.season} season · stats through Week ${DATA.partial_week.length < 28 ? DATA.through_week - 1 : DATA.through_week}${partial} · updated Tuesday mornings`;
+if (new Date() > new Date(DATA.season + 1, 0, 14)) document.getElementById('sub').textContent = `Final ${DATA.season} regular season numbers. New ones start after Week 1 of next season.`;
 setPressed('fmtTabs', 'aria-selected', state.fmt);
 setPressed('viewTabs', 'aria-pressed', state.view);
 render();

@@ -220,6 +220,7 @@ function render() {
   const games = state.onlyMine && state.mine ? all.filter((g) => mineIn(g).length) : all;
   $('weeks').innerHTML = [...new Set(state.data.schedule.filter((g) => !isOver(g)).map((g) => g.week))]
     .map((w) => `<button type="button" data-week="${w}" aria-pressed="${w === state.week}">Week ${w}</button>`).join('');
+  $('weeks').hidden = $('sort').hidden = !all.length;
   for (const b of $('sort').children) b.setAttribute('aria-pressed', String(b.dataset.sort === state.sort));
   if (all.length && !games.length) { $('games').innerHTML = '<p class="msg">None of your players have a game left this week.</p>'; return; }
   if (!games.length) { $('games').innerHTML = '<p class="msg">No games left on the schedule. Check back when the next season\'s schedule is out.</p>'; return; }

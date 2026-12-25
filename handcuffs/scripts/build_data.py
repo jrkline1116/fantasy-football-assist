@@ -4,7 +4,7 @@ usage:
   python3 scripts/build_data.py                 # downloads this season's nflverse files, writes data/backfields.js
   python3 scripts/build_data.py STATS INJ ROSTER OUT   # use local CSVs
 """
-import csv, sys, json, os, datetime, tempfile, urllib.request
+import csv, sys, json, os, datetime, tempfile, urllib.request, urllib.error
 from collections import defaultdict
 
 if len(sys.argv) >= 5:
@@ -18,7 +18,12 @@ else:
     for rel in (f'stats_player/stats_player_week_{yr}.csv', f'injuries/injuries_{yr}.csv',
                 f'weekly_rosters/roster_weekly_{yr}.csv'):
         dest = os.path.join(tmp, os.path.basename(rel))
-        urllib.request.urlretrieve(f'{base}/{rel}', dest)
+        try:
+            urllib.request.urlretrieve(f'{base}/{rel}', dest)
+        except urllib.error.HTTPError as e:
+            if e.code != 404 or today.month not in (8, 9): raise
+            print(f'{rel} is not out yet. Leaving last season\'s data up.')
+            sys.exit(0)
         paths.append(dest)
     STATS, INJ, ROSTER = paths
     OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'backfields.js')
