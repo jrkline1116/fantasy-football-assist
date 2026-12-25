@@ -50,3 +50,7 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
 ## Backend
 
 Injury Assist and League History share one Supabase project. The server code still lives in the `fantasy-injury-tracker` and `fantasy-league-history-assist` repos and is deployed from there. `league-history/lib/` holds copies of `flh-stats.js` and `flh-data.js` from that second repo, so change both together. Bump the version in `app/app.js` and `app/sw.js` on every Injury Assist release.
+
+## Chrome extension
+
+`chrome-extension/` is "Fantasy Assist: ESPN Connect". To test: chrome://extensions, turn on Developer mode, Load unpacked, pick the folder. It currently points at the GitHub Pages test address. Before publishing, change that address in `popup.js`, `popup.html` and `manifest.json`. The older `fantasy-injury-tracker` copy is retired.
