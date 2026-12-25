@@ -34,7 +34,7 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
    The How to section describes a "Link a league" button that isn't built yet. Match its wording to the finished screens.
 4. Add an ads section to `privacy.html` if ads are turned on.
    Launch without Yahoo linking. It needs Yahoo's written approval first.
-5. Set up an email address on the new domain. Contact still uses support@fantasydefenseassist.com.
+5. Set up an email address on the new domain. Contact still uses support@fantasyfootballassist.com.
 6. Turn ads on in `defense/ads.js` once AdSense approves the domain.
 7. Redirect old addresses page by page. Guides moved from `/guide-NAME.html` to `/guides/NAME.html`.
 8. Point the scheduled health check at the new site.
