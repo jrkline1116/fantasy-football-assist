@@ -8,11 +8,12 @@ One site for all six tools: fantasyfootballassist.com. Plain files, no build ste
 | `defense/` | Defense Assist | Moved |
 | `handcuffs/` | Handcuff Assist | Moved |
 | `weather/` | Weather Assist | New |
-| `guides/` | All guides in one place | Defense guides moved |
-| `about.html`, `contact.html`, `privacy.html` | One of each | Done, privacy needs the launch edits below |
+| `guides/` | All guides in one place | All moved |
+| `about.html`, `contact.html`, `privacy.html` | One of each | Done |
 | `site.css` | Shared header and footer styles | Done |
-| `app/`, `injury/` | Injury Assist | Waiting on unpushed changes on John's PC |
-| `league-history/` | League History Assist | Waiting on unpushed changes on John's PC |
+| `app/` | Injury Assist: sign-in, teams, alerts | Moved |
+| `injury/` | Public injury report | Moved |
+| `league-history/` | League History Assist | Moved |
 | `points-to-win/` | Points to Win | Not started |
 
 The header and footer HTML is repeated in every page. When a tool moves in, update its links on every page.
@@ -31,7 +32,7 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
 2. Add a `CNAME` file containing `fantasyfootballassist.com`.
 3. Make the linked-league lines on the home page true, or take them out. Defense and Handcuff can't use a linked league yet.
    The How to section describes a "Link a league" button that isn't built yet. Match its wording to the finished screens.
-4. Finish `privacy.html` (accounts, alerts, stored ESPN sign-ins, share links, ads).
+4. Add an ads section to `privacy.html` if ads are turned on.
    Launch without Yahoo linking. It needs Yahoo's written approval first.
 5. Set up an email address on the new domain. Contact still uses support@fantasydefenseassist.com.
 6. Turn ads on in `defense/ads.js` once AdSense approves the domain.
@@ -45,3 +46,7 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
 ## Weather Assist
 
 `weather/` reads the schedule from `defense/data/defense.json` and loads forecasts live from the National Weather Service in the visitor's browser. No data job or key. Each season, check the `STADIUMS` list in `weather.js` for moves, and add international and other neutral-site games to `NEUTRAL`.
+
+## Backend
+
+Injury Assist and League History share one Supabase project. The server code still lives in the `fantasy-injury-tracker` and `fantasy-league-history-assist` repos and is deployed from there. `league-history/lib/` holds copies of `flh-stats.js` and `flh-data.js` from that second repo, so change both together. Bump the version in `app/app.js` and `app/sw.js` on every Injury Assist release.
