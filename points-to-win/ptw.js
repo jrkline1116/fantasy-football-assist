@@ -1,9 +1,9 @@
 // Points to Win page. Targets are saved in this browser. While the page is open it reads
-// live box scores straight from ESPN. When PUSH is on and the visitor is signed in,
+// live box scores straight from ESPN. For people who are signed in,
 // targets are also saved to the server, which sends alerts with the page closed.
+import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=1';
 import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=1';
 
-const PUSH = false; // turn on after the server part is deployed (see README)
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const KEY = 'ptw-targets';
 const POS = new Set(['QB', 'RB', 'FB', 'WR', 'TE', 'PK', 'K']);
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const time = (d) => new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d));
 
-const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null };
+const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, syncErr: false };
 
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S.targets)); } catch { /* private window */ } }
@@ -64,6 +64,57 @@ function announce(a) {
   document.title = `${a.title} | Points to Win`;
 }
 
+/* ---------- account: alerts with the page closed ---------- */
+
+const toData = (t) => ({ side: t.side, name: t.name, need: t.need, players: t.players, rules: t.rules, opts: t.opts });
+async function connect() {
+  try {
+    S.acct = await account();
+    if (S.acct) { await sync(); S.push = await pushState(); }
+  } catch (e) { console.error(e); S.syncErr = true; }
+  renderPush();
+}
+// The server's list wins, except targets added here while signed out, which get uploaded.
+async function sync() {
+  const { sb } = S.acct;
+  const { data, error } = await sb.from('ptw_targets').select('id,data,sent,created_at').order('created_at', { ascending: false }).limit(30);
+  if (error) throw error;
+  const there = new Set(data.map((r) => r.id));
+  const fresh = S.targets.filter((t) => !t.saved && !there.has(t.id));
+  const local = new Map(S.targets.map((t) => [t.id, t]));
+  for (const t of fresh) if (!t.sent?.final) await upload(t);
+  S.targets = [...fresh, ...data.map((r) => ({ ...local.get(r.id), ...r.data, id: r.id, saved: true, sent: { ...r.sent, ...local.get(r.id)?.sent } }))];
+  S.syncErr = false; save(); render(); refresh();
+}
+async function upload(t) {
+  if (!S.acct) return;
+  const { error } = await S.acct.sb.from('ptw_targets').insert({ id: t.id, data: toData(t) });
+  if (error && error.code !== '23505') throw error;
+  t.saved = true; save();
+}
+async function drop(id) {
+  if (!S.acct) return;
+  const { error } = await S.acct.sb.from('ptw_targets').delete().eq('id', id);
+  if (error) throw error;
+}
+const inBack = (job) => job.then(() => { S.syncErr = false; }).catch((e) => { console.error(e); S.syncErr = true; }).then(renderPush);
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function renderPush() {
+  const box = $('pushNote');
+  if (S.syncErr) box.innerHTML = "Your targets didn't save to your account, so alerts may only show on this page. <button type=\"button\" class=\"linkish\" data-push=\"retry\">Try again</button>";
+  else if (!S.acct) box.innerHTML = hasSession() ? 'Checking your account…' : `Keep this page open to follow along. For alerts with the page closed, <a href="${signInUrl}">sign in on the Injury page</a>, then come back here.`;
+  else if (S.push === 'on') box.innerHTML = '<b>Alerts are on for this device.</b> You can close this page. Alerts usually arrive a minute or two after the play, sometimes longer, and they skip your quiet hours.';
+  else if (S.push === 'denied') box.innerHTML = "Notifications are blocked. Allow them for this site in your browser's settings, then reload.";
+  else if (S.push === 'unsupported') box.innerHTML = isIos() ? 'To get alerts on iPhone, <a href="../#phone">add this site to your home screen</a> and open it from there.' : "This browser can't get alerts. Your targets are saved, and alerts still go to your other devices where they're on.";
+  else box.innerHTML = 'Your targets are saved to your account. <button type="button" class="btn small" data-push="on">Turn on alerts for this device</button>';
+}
+$('pushNote').onclick = async (e) => {
+  const act = e.target.dataset.push;
+  if (act === 'retry') connect();
+  if (act === 'on') { e.target.disabled = true; try { S.push = await enablePush(S.acct.sb); } catch (x) { console.error(x); alertsFailed(); return; } renderPush(); }
+};
+function alertsFailed() { $('pushNote').innerHTML = "Alerts didn't turn on. Reload the page and try again."; }
+
 /* ---------- cards ---------- */
 
 function statusLine(t, ev) {
@@ -107,7 +158,7 @@ function render() {
   $('list').innerHTML = S.targets.length ? S.targets.map(card).join('')
     : '<div class="empty"><b>No targets yet</b><p>Set one when a matchup comes down to the last few players.</p></div>';
   $('status').textContent = S.err ? "Couldn't reach ESPN. Trying again soon."
-    : S.targets.length && S.loadedAt ? `Scores checked ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(S.loadedAt)}. Keep this page open to follow along.` : '';
+    : S.targets.length && S.loadedAt ? `Scores checked ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(S.loadedAt)}. ` : '';
 }
 
 /* ---------- add or edit ---------- */
@@ -180,7 +231,7 @@ function submit() {
   if (err) return;
   const t = { id: crypto.randomUUID(), side: d.side, name: d.name, need, players: d.players, rules: d.rules, opts: d.opts, sent: {} };
   const i = S.targets.findIndex((x) => x.id === d.id);
-  if (i >= 0) S.targets[i] = t; else S.targets.unshift(t);
+  if (i >= 0) { S.targets[i] = t; inBack(upload(t).then(() => drop(d.id))); } else { S.targets.unshift(t); inBack(upload(t)); }
   try { localStorage.setItem('ptw-rules', JSON.stringify(d.rules)); } catch { /* private window */ }
   save(); $('dlg').close(); render(); refresh();
 }
@@ -191,7 +242,7 @@ $('add').onclick = () => openForm();
 $('list').onclick = (e) => {
   const act = e.target.dataset.act, id = e.target.closest('.card')?.dataset.id;
   if (act === 'edit') openForm(S.targets.find((t) => t.id === id));
-  if (act === 'remove') { S.targets = S.targets.filter((t) => t.id !== id); save(); render(); }
+  if (act === 'remove') { S.targets = S.targets.filter((t) => t.id !== id); save(); render(); inBack(drop(id)); }
 };
 $('form').onsubmit = (e) => { e.preventDefault(); submit(); };
 $('form').onclick = (e) => {
@@ -208,5 +259,4 @@ $('form').onchange = (e) => {
   }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-$('pushNote').hidden = PUSH;
-render(); refresh();
+render(); renderPush(); refresh(); connect();

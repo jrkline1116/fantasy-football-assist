@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../site.css?v=2">
-  <link rel="stylesheet" href="weather.css?v=1">
+  <link rel="stylesheet" href="weather.css?v=2">
 </head>
 <body>
   <header class="ffa-head"><a class="ffa-logo" href="../"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="../app/">Injury</a><a href="../defense/">Defense</a><a href="../handcuffs/">Handcuff</a><a href="../weather/" aria-current="page">Weather</a><a href="../points-to-win/">Points to Win</a><a href="../league-history/">League History</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a></nav></header>
@@ -25,6 +25,7 @@
     <h1>Weather Assist</h1>
     <p class="lead">The forecast for every NFL game, so wind or snow doesn't surprise you after lineups lock.</p>
     <p class="sub" id="sub">Pick a game for the hour-by-hour forecast.</p>
+    <div id="mine"></div>
     <div class="bar">
       <div class="seg" id="weeks" role="group" aria-label="Week"></div>
       <div class="seg" id="sort" role="group" aria-label="Sort games"><button type="button" data-sort="time" aria-pressed="true">By kickoff</button><button type="button" data-sort="worst" aria-pressed="false">Worst weather first</button></div>
@@ -48,6 +49,6 @@
     <nav aria-label="Footer"><a href="../">Home</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a><a href="../about.html">About</a><a href="../contact.html">Contact</a><a href="../privacy.html">Privacy policy</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
     <p>Not affiliated with the NFL, ESPN, Yahoo or Sleeper.</p>
   </footer>
-  <script type="module" src="weather.js?v=1"></script>
+  <script type="module" src="weather.js?v=2"></script>
 </body>
 </html>

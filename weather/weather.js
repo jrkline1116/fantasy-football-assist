@@ -41,6 +41,8 @@ export const STADIUMS = {
 // game outside the US, where the National Weather Service has no forecast.
 export const NEUTRAL = {};
 
+import { account, hasSession, myPlayers, signInUrl } from '../account.js?v=1';
+
 const HOUR = 3600e3, GAME_HOURS = 4, GAME_MS = 4.5 * HOUR;
 const NWS = 'https://api.weather.gov';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -135,7 +137,7 @@ function stadiumFor(g) {
 
 const ROOF = { dome: 'Indoors', retractable: 'Roof may be closed', canopy: 'Covered, open sides' };
 const LEVEL = ['No concerns', 'Keep an eye on it', 'Rough weather'];
-const state = { data: null, week: null, sort: 'time', wx: new Map(), run: 0 };
+const state = { data: null, week: null, sort: 'time', wx: new Map(), run: 0, mine: null, onlyMine: false };
 const $ = (id) => document.getElementById(id);
 const time = (t, o) => new Intl.DateTimeFormat('en-US', o).format(new Date(t));
 const deg = (v) => (v == null ? '–' : `${v}°`);
@@ -165,6 +167,43 @@ function wxCell(g) {
 }
 
 const isOver = (g) => g.completed || Date.now() > Date.parse(g.date) + GAME_MS;
+/* ---------- my players ---------- */
+
+const mineIn = (g) => (state.mine ?? []).filter((p) => p.team === g.home || p.team === g.away)
+  .sort((a, b) => Number(b.teams.some((t) => t.starter)) - Number(a.teams.some((t) => t.starter)) || a.name.localeCompare(b.name));
+const starts = (p) => p.teams.some((t) => t.starter);
+const SLOT = { BN: 'bench', IR: 'IR', SFLEX: 'superflex', DST: 'D/ST' };
+function mineLine(g) {
+  const list = mineIn(g);
+  if (!list.length) return '';
+  return `<span class="mine"><b>Yours:</b> ${list.map((p) => `<span class="${starts(p) ? '' : 'bn'}">${esc(p.name)} (${esc(p.pos)}${starts(p) ? '' : ', bench'})</span>`).join(', ')}</span>`;
+}
+const flagged = (g) => { const s = stadiumFor(g), w = state.wx.get(g.id); return s && ['open', 'canopy'].includes(s.roof) && w?.hours && w.level > 0 ? w : null; };
+function renderMine() {
+  const box = $('mine');
+  if (!state.mine) {
+    box.innerHTML = state.mineErr ? '<p class="muted">Your players didn\'t load. Refresh to try again.</p>'
+      : hasSession() ? '' : `<p class="muted"><a href="${signInUrl}">Sign in on the Injury page</a> to see your own players under each game.</p>`;
+    return;
+  }
+  const games = state.data.schedule.filter((g) => g.week === state.week && !isOver(g));
+  if (!state.mine.length) { box.innerHTML = `<p class="muted">Add your team on the <a href="${signInUrl}">Injury page</a> to see your players here.</p>`; return; }
+  const loading = games.some((g) => stadiumFor(g) && stadiumFor(g).roof !== 'dome' && !state.wx.get(g.id));
+  const rows = games.map((g) => ({ g, w: flagged(g), list: mineIn(g) })).filter((x) => x.w && x.list.length).sort((a, b) => b.w.level - a.w.level);
+  box.innerHTML = `<section class="minebox"><h2>Your players this week</h2>${rows.length
+    ? `<ul>${rows.map(({ g, w, list }) => `<li><span class="tag l${w.level}">${esc(w.why.join(', '))}</span><span>${list.map((p) => `<b>${esc(p.name)}</b> <small>${esc(p.pos)}${starts(p) ? '' : ', bench'}</small>`).join(', ')}</span><button type="button" class="linkish" data-open="${g.id}">See forecast</button></li>`).join('')}</ul>`
+    : `<p>${loading ? 'Checking forecasts…' : games.some((g) => mineIn(g).length) ? 'None of your players have a weather flag right now.' : 'None of your players have a game left this week.'}</p>`}
+    <label class="only"><input type="checkbox" id="onlyMine" ${state.onlyMine ? 'checked' : ''}> Show only games with my players</label></section>`;
+}
+async function loadMine() {
+  try {
+    const a = await account();
+    if (!a) return;
+    state.mine = (await myPlayers(a.sb)).players;
+  } catch (e) { console.error(e); state.mineErr = true; }
+  if (state.data) render();
+}
+
 function rowHtml(g) {
   const T = state.data.teams, s = stadiumFor(g);
   const logo = (t) => `<img src="${esc(T[t].logo)}" alt="" width="30" height="30" loading="lazy">`;
@@ -172,14 +211,17 @@ function rowHtml(g) {
     <span class="logos">${logo(g.away)}${logo(g.home)}</span>
     <span class="who"><b>${esc(T[g.away].short)} at ${esc(T[g.home].short)}</b>
       <small>${state.sort === 'worst' ? time(g.date, { weekday: 'short' }) + ' ' : ''}${time(g.date, { hour: 'numeric', minute: '2-digit' })} · ${esc(s?.name ?? 'Neutral site')}</small></span>
-    <span class="wx">${wxCell(g)}</span></button></li>`;
+    <span class="wx">${wxCell(g)}</span>${mineLine(g)}</button></li>`;
 }
 
 function render() {
-  const games = state.data.schedule.filter((g) => g.week === state.week && !isOver(g)).sort((a, b) => a.date.localeCompare(b.date));
+  renderMine();
+  const all = state.data.schedule.filter((g) => g.week === state.week && !isOver(g)).sort((a, b) => a.date.localeCompare(b.date));
+  const games = state.onlyMine && state.mine ? all.filter((g) => mineIn(g).length) : all;
   $('weeks').innerHTML = [...new Set(state.data.schedule.filter((g) => !isOver(g)).map((g) => g.week))]
     .map((w) => `<button type="button" data-week="${w}" aria-pressed="${w === state.week}">Week ${w}</button>`).join('');
   for (const b of $('sort').children) b.setAttribute('aria-pressed', String(b.dataset.sort === state.sort));
+  if (all.length && !games.length) { $('games').innerHTML = '<p class="msg">None of your players have a game left this week.</p>'; return; }
   if (!games.length) { $('games').innerHTML = '<p class="msg">No games left on the schedule. Check back when the next season\'s schedule is out.</p>'; return; }
   if (state.sort === 'worst') {
     const score = (g) => {
@@ -202,7 +244,9 @@ async function loadGame(g) {
   try {
     const p = await pointFor(s);
     const hours = gameHours((await getJson(p.forecastHourly)).properties.periods, Date.parse(g.date));
-    state.wx.set(g.id, hours.length ? { ...summarize(hours), hours } : { later: true });
+    // SoFi's roof keeps rain and snow off the field, so only its wind and cold count.
+    const felt = s.roof === 'canopy' ? hours.map((h) => ({ ...h, pop: 0 })) : hours;
+    state.wx.set(g.id, hours.length ? { ...summarize(felt), pop: Math.max(...hours.map((h) => h.pop)), hours } : { later: true });
   } catch { state.wx.set(g.id, { error: true }); }
 }
 
@@ -215,6 +259,7 @@ async function showWeek(week) {
     if (run !== state.run) return;
     const el = document.querySelector(`.game[data-id="${g.id}"] .wx`);
     if (el) el.innerHTML = wxCell(g);
+    renderMine();
   }));
   if (run === state.run && state.sort === 'worst') render();
   if (run === state.run) $('sub').textContent = `Forecasts loaded ${time(Date.now(), { hour: 'numeric', minute: '2-digit' })}. Times are in your time zone.`;
@@ -251,11 +296,13 @@ async function openGame(id) {
   const during = (alerts ?? []).filter((a) => Date.parse(a.onset ?? a.effective) < to && Date.parse(a.ends ?? a.expires) > kick);
   const roof = s.roof === 'retractable' ? '<p class="note">This stadium has a retractable roof. If it\'s closed, none of this matters. The numbers below are for outside.</p>'
     : s.roof === 'canopy' ? '<p class="note">A fixed roof covers the field, but the sides are open. Rain stays out and wind is usually lighter than shown.</p>' : '';
+  const yours = mineIn(g);
   const stat = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   put(`${roof}
     ${during.map((a) => `<p class="note warn">${a.headline?.startsWith(a.event) ? `<b>${esc(a.headline)}</b>` : `<b>${esc(a.event)}</b> ${esc(a.headline ?? '')}`}</p>`).join('')}
     <p><span class="tag l${s.roof === 'retractable' ? 'r' : w.level}">${s.roof === 'retractable' ? ROOF.retractable : LEVEL[w.level]}</span> ${esc(w.why.join(', '))}</p>
     <dl class="stats">${stat('At kickoff', deg(w.temp))}${stat('Feels like', deg(feels[0]))}${stat('Top wind', `${w.wind} mph ${esc(w.dir)}`)}${stat('Top gust', maxGust > 0 ? `${maxGust} mph` : '–')}${stat('Rain and melted snow', fmtIn(rain))}${stat('Snowfall', fmtIn(snow))}</dl>
+    ${yours.length ? `<h3>Your players</h3><ul class="yours">${yours.map((p) => `<li><b>${esc(p.name)}</b> <small>${esc(p.pos)}, ${esc(p.team)}</small><span>${p.teams.map((t) => `${esc(t.name)} (${esc(SLOT[t.slot] ?? t.slot)})`).join(', ')}</span></li>`).join('')}</ul>` : ''}
     <h3>Hour by hour</h3>
     <div class="scroll"><table><thead><tr><th>Time</th><th>Temp</th><th>Feels</th><th>Wind</th><th>Gust</th><th>Rain/snow</th><th>Sky</th></tr></thead><tbody>
     ${w.hours.map((h, i) => `<tr><th scope="row">${time(h.at, { hour: 'numeric' })}</th><td>${deg(h.temp)}</td><td>${deg(feels[i])}</td><td>${h.wind ?? '–'} ${esc(h.dir)}</td><td>${gusts[i] ?? '–'}</td><td>${h.pop}%</td><td class="sky">${esc(h.sky)}</td></tr>`).join('')}
@@ -267,6 +314,8 @@ async function main() {
   $('weeks').onclick = (e) => { const b = e.target.closest('[data-week]'); if (b) showWeek(+b.dataset.week); };
   $('sort').onclick = (e) => { const b = e.target.closest('[data-sort]'); if (b) { state.sort = b.dataset.sort; render(); } };
   $('games').onclick = (e) => { const b = e.target.closest('.game'); if (b) openGame(b.dataset.id); };
+  $('mine').onclick = (e) => { const b = e.target.closest('[data-open]'); if (b) openGame(b.dataset.open); };
+  $('mine').onchange = (e) => { if (e.target.id === 'onlyMine') { state.onlyMine = e.target.checked; render(); $('onlyMine')?.focus(); } };
   $('detail').onclick = (e) => { if (e.target === $('detail') || e.target.closest('.close')) $('detail').close(); };
   try {
     const r = await fetch(`../defense/data/defense.json?v=${Math.floor(Date.now() / HOUR)}`);
@@ -274,6 +323,7 @@ async function main() {
     state.data = await r.json();
   } catch { $('games').innerHTML = '<p class="msg">The schedule didn\'t load. Refresh the page to try again.</p>'; return; }
   const next = state.data.schedule.filter((g) => !isOver(g)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  loadMine();
   if (next) showWeek(next.week); else { state.week = 0; render(); }
 }
 if (typeof document !== 'undefined') main();

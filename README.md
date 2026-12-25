@@ -14,7 +14,7 @@ One site for all six tools: fantasyfootballassist.com. Plain files, no build ste
 | `app/` | Injury Assist: sign-in, teams, alerts | Moved |
 | `injury/` | Public injury report | Moved |
 | `league-history/` | League History Assist | Moved |
-| `points-to-win/` | Points to Win | Manual targets work with the page open. Push alerts and linked leagues next |
+| `points-to-win/` | Points to Win | Manual targets and push alerts work. Linked leagues next |
 
 The header and footer HTML is repeated in every page. When a tool moves in, update its links on every page.
 
@@ -57,4 +57,6 @@ Injury Assist and League History share one Supabase project. The server code sti
 
 ## Points to Win
 
-`engine.js` holds the scoring and alert rules. The server uses a copy at `supabase/functions/_shared/ptw-engine.js` in the `fantasy-injury-tracker` repo (branch `points-to-win`), so change both together. To turn on push alerts: run migration `016_points_to_win.sql`, deploy `tick`, then finish the sign-in and sync part of `ptw.js` and set `PUSH` to true.
+`engine.js` holds the scoring and alert rules. The server uses a copy at `supabase/functions/_shared/ptw-engine.js` in the `fantasy-injury-tracker` repo (branch `points-to-win`), so change both together. The server part is live: table `ptw_targets` (migration 016) and the `tick` function check targets every minute.
+
+`account.js` in the root lets any page use the Injury sign-in, read the person's players and turn on notifications.
