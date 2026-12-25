@@ -4,7 +4,7 @@
   "short_name": "ESPN Connect",
   "version": "1.2.0",
   "description": "Link your ESPN fantasy football league to Fantasy Football Assist in one click.",
-  "homepage_url": "https://jrkline1116.github.io/fantasy-football-assist/",
+  "homepage_url": "https://fantasyfootballassist.com/",
   "action": {
     "default_title": "Send your ESPN league to Fantasy Assist",
     "default_popup": "popup.html",

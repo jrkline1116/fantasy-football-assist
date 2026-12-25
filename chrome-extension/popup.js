@@ -2,8 +2,7 @@
 // Reads the two ESPN login cookies (espn_s2, SWID) and a league id, then opens the app the user picks with them
 // in the #fragment, the same handoff each app's ESPN bookmark uses. A #fragment is never sent to any server, and
 // both tools wipe it from the address bar on arrival. Nothing is sent anywhere else.
-// TESTING ADDRESS. Before publishing, change to "https://fantasyfootballassist.com/".
-const SITE = "https://jrkline1116.github.io/fantasy-football-assist/";
+const SITE = "https://fantasyfootballassist.com/";
 const APPS = [
   { id: "injury", name: "Fantasy Football Assist", blurb: "Link it for every tool (free account)", icon: "icons/app-injury.png",
     url: SITE + "app/", key: "espn" },
