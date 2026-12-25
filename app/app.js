@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.0.0"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.0.1"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -489,7 +489,7 @@ function viewAlerts() {
   return `<h2>Alert history</h2>${list}${tools}`;
 }
 const ALERTS_SHOWN = 15;
-const KIND_TAG = { pregame: "T-", bye: "BYE", roster: "SYNC", practice: "PRAC", news: "NEWS", report: "WK", test: "TEST" };
+const KIND_TAG = { ptw: "PTW", pregame: "T-", bye: "BYE", roster: "SYNC", practice: "PRAC", news: "NEWS", report: "WK", test: "TEST" };
 function dayLabel(ts) {
   const d = new Date(ts), today = new Date(), y = new Date(); y.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return "Today";

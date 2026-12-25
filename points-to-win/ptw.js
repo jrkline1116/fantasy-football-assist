@@ -1,0 +1,212 @@
+// Points to Win page. Targets are saved in this browser. While the page is open it reads
+// live box scores straight from ESPN. When PUSH is on and the visitor is signed in,
+// targets are also saved to the server, which sends alerts with the page closed.
+import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=1';
+
+const PUSH = false; // turn on after the server part is deployed (see README)
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
+const KEY = 'ptw-targets';
+const POS = new Set(['QB', 'RB', 'FB', 'WR', 'TE', 'PK', 'K']);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const time = (d) => new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d));
+
+const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null };
+
+function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S.targets)); } catch { /* private window */ } }
+async function getJson(path) {
+  const r = await fetch(ESPN + path, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+/* ---------- live data ---------- */
+
+async function refresh() {
+  clearTimeout(S.timer);
+  try {
+    const d = await getJson('/scoreboard');
+    S.board = d.events.map((e) => {
+      const c = e.competitions[0], t = e.status.type, side = (h) => c.competitors.find((x) => x.homeAway === h).team;
+      return { id: String(e.id), at: e.date, state: t.state, detail: t.shortDetail, away: team(side('away')), home: team(side('home')) };
+    });
+    const pre = { state: 'pre', detail: '', players: new Map() };
+    const ids = [...new Set(S.targets.filter((t) => !t.sent?.final).flatMap((t) => t.players.map((p) => String(p.game))))];
+    await Promise.all(ids.map(async (id) => {
+      const b = S.board.find((x) => x.id === id), have = S.games.get(id);
+      if (have?.state === 'post') return;
+      if (b?.state === 'pre') { S.games.set(id, pre); return; }
+      S.games.set(id, readGame(await getJson(`/summary?event=${id}`)));
+    }));
+    S.err = false; S.loadedAt = Date.now();
+    for (const t of S.targets) {
+      const ev = evaluate(t, S.games);
+      const r = nextAlerts(t, ev, t.sent, t.opts);
+      t.sent = r.sent;
+      if (ev.known && ev.over) t.result = { total: ev.total, status: ev.status, rows: ev.rows.map(({ id, points }) => ({ id, points })) };
+      r.alerts.forEach(announce);
+    }
+    save();
+  } catch (e) { console.error(e); S.err = true; }
+  render();
+  const live = S.targets.some((t) => !t.sent?.final && evaluate(t, S.games).live);
+  S.timer = setTimeout(refresh, S.err ? 30000 : live ? 15000 : 60000);
+}
+const team = (t) => ({ id: t.id, abbr: t.abbreviation, name: t.shortDisplayName ?? t.name });
+
+function announce(a) {
+  const li = document.createElement('div');
+  li.className = 'banner';
+  li.innerHTML = `<div><b>${esc(a.title)}</b><span>${esc(a.text)}</span></div><button type="button" aria-label="Dismiss">✕</button>`;
+  li.querySelector('button').onclick = () => li.remove();
+  $('banners').prepend(li);
+  document.title = `${a.title} | Points to Win`;
+}
+
+/* ---------- cards ---------- */
+
+function statusLine(t, ev) {
+  const theirs = t.side === 'theirs', gap = fmt(Math.abs(ev.left));
+  if (!ev.known) return ['', S.err ? "Couldn't load scores. Trying again soon." : 'Loading scores…'];
+  if (ev.over) {
+    if (ev.status === 'tied') return ['tie', "Final: tied. Check your league's tiebreaker."];
+    const won = theirs === (ev.status === 'behind');
+    return [won ? 'good' : 'bad', `Final: you ${won ? 'win' : 'lose'} by ${gap}`];
+  }
+  if (!ev.started) return ['', theirs ? `They need more than ${fmt(ev.need)} to pass you` : `Needs more than ${fmt(ev.need)}`];
+  if (ev.status === 'tied') return ['tie', 'Tied right now'];
+  if (theirs) return ev.status === 'ahead' ? ['bad', `They lead by ${gap}`] : ['good', `They're ${gap} from tying you`];
+  return ev.status === 'ahead' ? ['good', `You lead by ${gap}`] : ['', `${gap} from tying it`];
+}
+function rowState(r) {
+  const b = S.board.find((x) => x.id === String(r.game));
+  if (r.state === 'post') return 'Final';
+  if (r.state === 'in') return b?.detail ?? 'Live';
+  return b ? time(b.at) : '';
+}
+function finished(t, ev) { // keep a final score even after the game leaves the scoreboard
+  if (ev.known || !t.result) return ev;
+  return { ...ev, known: true, over: true, started: true, total: t.result.total, status: t.result.status, left: ev.need - t.result.total, rows: ev.rows.map((r) => ({ ...r, state: 'post', points: t.result.rows.find((x) => x.id === r.id)?.points ?? 0 })) };
+}
+function card(t) {
+  const ev = finished(t, evaluate(t, S.games)), [tone, line] = statusLine(t, ev);
+  const pct = ev.need > 0 ? Math.max(0, Math.min(100, (ev.total / ev.need) * 100)) : 100;
+  return `<article class="card" data-id="${t.id}">
+    <header><h3>${esc(t.name || (t.side === 'theirs' ? 'Their last players' : 'My last players'))}</h3><span class="chip">${t.side === 'theirs' ? 'Their players' : 'My players'}</span></header>
+    <div class="score"><b>${fmt(ev.total)}</b><span>of ${fmt(ev.need)}</span></div>
+    <div class="meter ${tone}" role="img" aria-label="${fmt(ev.total)} of ${fmt(ev.need)} points"><i style="width:${pct}%"></i></div>
+    <p class="line ${tone}">${esc(line)}${ev.live ? ' <small>unofficial</small>' : ''}</p>
+    <ul>${ev.rows.map((r) => `<li><span><b>${esc(r.name)}</b> <small>${esc(r.pos)}, ${esc(r.team)}</small></span><small>${esc(rowState(r))}</small><b class="pts">${fmt(r.points)}</b></li>`).join('')}</ul>
+    <footer><small>${rulesText(t.rules)}</small><button type="button" data-act="edit">Edit</button><button type="button" data-act="remove">Remove</button></footer>
+  </article>`;
+}
+const rulesText = (r) => `${r.rec === 1 ? 'PPR' : r.rec === 0.5 ? 'Half PPR' : 'Standard'}, ${r.passTd}-point passing TDs`;
+
+function render() {
+  $('list').innerHTML = S.targets.length ? S.targets.map(card).join('')
+    : '<div class="empty"><b>No targets yet</b><p>Set one when a matchup comes down to the last few players.</p></div>';
+  $('status').textContent = S.err ? "Couldn't reach ESPN. Trying again soon."
+    : S.targets.length && S.loadedAt ? `Scores checked ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(S.loadedAt)}. Keep this page open to follow along.` : '';
+}
+
+/* ---------- add or edit ---------- */
+
+function openForm(t) {
+  S.draft = t ? structuredClone(t) : { id: null, side: 'mine', name: '', need: '', players: [], rules: { ...DEFAULT_RULES, ...lastRules() }, opts: { close: false, tie: true } };
+  S.draft.game ??= S.board.find((g) => g.state === 'in')?.id ?? S.board.find((g) => g.state === 'pre')?.id ?? '';
+  drawForm(); $('dlg').showModal();
+}
+const lastRules = () => { try { return JSON.parse(localStorage.getItem('ptw-rules')) ?? {}; } catch { return {}; } };
+const seg = (name, val, opts, label) => `<fieldset><legend>${label}</legend><div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${String(val) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>`;
+
+function drawForm() {
+  const d = S.draft, open = S.board.filter((g) => g.state !== 'post').sort((a, b) => a.at.localeCompare(b.at));
+  $('form').innerHTML = `<h2 id="dlgTitle">${d.id ? 'Edit target' : 'Set a target'}</h2>
+    ${seg('side', d.side, [['mine', 'My players'], ['theirs', 'Their players']], 'Who are you watching?')}
+    <p class="hint" id="sideHint"></p>
+    <label class="f" for="gameSel">Players still to finish</label>
+    ${open.length ? `<select id="gameSel">${open.map((g) => `<option value="${g.id}" ${g.id === d.game ? 'selected' : ''}>${esc(g.away.name)} at ${esc(g.home.name)}, ${g.state === 'in' ? 'live now' : time(g.at)}</option>`).join('')}</select>
+    <select id="playerSel" aria-label="Player"><option value="">Loading players…</option></select>` : '<p class="hint">No games are left this week. Check back when the next week starts.</p>'}
+    <div id="picked"></div>
+    <label class="f" for="need">Points they need in total</label>
+    <input id="need" type="number" inputmode="decimal" step="0.01" min="0" max="500" value="${esc(d.need)}" placeholder="14">
+    <p class="hint" id="needHint"></p>
+    <label class="f" for="tname">League or matchup name (optional)</label>
+    <input id="tname" type="text" maxlength="40" value="${esc(d.name)}" placeholder="League A" autocomplete="off">
+    ${seg('rec', d.rules.rec, [[1, 'PPR'], [0.5, 'Half PPR'], [0, 'Standard']], 'Points per catch')}
+    ${seg('passTd', d.rules.passTd, [[4, '4 points'], [6, '6 points']], 'Passing touchdown')}
+    ${seg('int', d.rules.int, [[-2, '−2'], [-1, '−1']], 'Interception thrown')}
+    <label class="check"><input type="checkbox" id="oClose" ${d.opts.close ? 'checked' : ''}> Tell me when it's within 3 points</label>
+    <label class="check"><input type="checkbox" id="oTie" ${d.opts.tie !== false ? 'checked' : ''}> Tell me when it's tied</label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="actions"><button type="submit" class="btn">${d.id ? 'Save changes' : 'Start tracking'}</button><button type="button" class="btn ghost" data-act="cancel">Cancel</button></div>`;
+  hints(); picked(); if (open.length) players();
+}
+function hints() {
+  const theirs = S.draft.side === 'theirs';
+  $('sideHint').textContent = theirs ? "You're done and ahead. Get told if their last players pass you." : "They're done and ahead. Get told when your last players pass them.";
+  $('needHint').textContent = `Without these players, ${theirs ? 'you lead 102 to 88' : 'you trail 102 to 88'}? Enter 14. If they've already started, count the points they have now too.`;
+}
+function picked() {
+  $('picked').innerHTML = S.draft.players.map((p) => `<span class="pick">${esc(p.name)} <small>${esc(p.pos)}, ${esc(p.team)}</small><button type="button" data-drop="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('');
+}
+async function players() {
+  const id = $('gameSel').value, g = S.board.find((x) => x.id === id);
+  S.draft.game = id;
+  try {
+    if (!S.rosters.has(id)) {
+      S.rosters.set(id, (await Promise.all([g.away, g.home].map(async (t) => ({ team: t, list: (await getJson(`/teams/${t.id}/roster`)).athletes
+        .flatMap((x) => x.items ?? [x]).filter((a) => POS.has(a.position?.abbreviation))
+        .map((a) => ({ id: String(a.id), name: a.displayName, pos: a.position.abbreviation === 'PK' ? 'K' : a.position.abbreviation, team: t.abbr, game: id }))
+        .sort((a, b) => a.pos.localeCompare(b.pos) || a.name.localeCompare(b.name)) })))));
+    }
+    if ($('gameSel')?.value !== id) return;
+    $('playerSel').innerHTML = '<option value="">Add a player…</option>' + S.rosters.get(id).map((r) => `<optgroup label="${esc(r.team.name)}">${r.list.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.pos})</option>`).join('')}</optgroup>`).join('');
+  } catch (e) { console.error(e); if ($('playerSel')) $('playerSel').innerHTML = '<option value="">Players didn\'t load. Pick the game again.</option>'; }
+}
+function keepTyped() { // redraws must not lose what was typed
+  const d = S.draft, val = (n2) => Number(document.querySelector(`input[name=${n2}]:checked`).value);
+  d.side = document.querySelector('input[name=side]:checked').value;
+  d.need = $('need').value.trim(); d.name = $('tname').value.trim();
+  d.rules = { rec: val('rec'), passTd: val('passTd'), int: val('int') };
+  d.opts = { close: $('oClose').checked, closeAt: 3, tie: $('oTie').checked };
+}
+function submit() {
+  keepTyped();
+  const d = S.draft, need = Number(d.need);
+  const err = !d.players.length ? 'Add at least one player.' : d.need === '' || !(need >= 0) ? 'Enter the points they need.' : '';
+  $('err').textContent = err;
+  if (err) return;
+  const t = { id: crypto.randomUUID(), side: d.side, name: d.name, need, players: d.players, rules: d.rules, opts: d.opts, sent: {} };
+  const i = S.targets.findIndex((x) => x.id === d.id);
+  if (i >= 0) S.targets[i] = t; else S.targets.unshift(t);
+  try { localStorage.setItem('ptw-rules', JSON.stringify(d.rules)); } catch { /* private window */ }
+  save(); $('dlg').close(); render(); refresh();
+}
+
+/* ---------- events ---------- */
+
+$('add').onclick = () => openForm();
+$('list').onclick = (e) => {
+  const act = e.target.dataset.act, id = e.target.closest('.card')?.dataset.id;
+  if (act === 'edit') openForm(S.targets.find((t) => t.id === id));
+  if (act === 'remove') { S.targets = S.targets.filter((t) => t.id !== id); save(); render(); }
+};
+$('form').onsubmit = (e) => { e.preventDefault(); submit(); };
+$('form').onclick = (e) => {
+  if (e.target.dataset.act === 'cancel') $('dlg').close();
+  if (e.target.dataset.drop) { S.draft.players = S.draft.players.filter((p) => p.id !== e.target.dataset.drop); picked(); }
+};
+$('form').onchange = (e) => {
+  if (e.target.name === 'side') { S.draft.side = e.target.value; hints(); }
+  if (e.target.id === 'gameSel') players();
+  if (e.target.id === 'playerSel' && e.target.value) {
+    const p = S.rosters.get($('gameSel').value).flatMap((r) => r.list).find((x) => x.id === e.target.value);
+    if (p && !S.draft.players.some((x) => x.id === p.id) && S.draft.players.length < 12) S.draft.players.push(p);
+    e.target.value = ''; $('err').textContent = ''; picked();
+  }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+$('pushNote').hidden = PUSH;
+render(); refresh();

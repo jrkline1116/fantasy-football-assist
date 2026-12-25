@@ -14,7 +14,7 @@ One site for all six tools: fantasyfootballassist.com. Plain files, no build ste
 | `app/` | Injury Assist: sign-in, teams, alerts | Moved |
 | `injury/` | Public injury report | Moved |
 | `league-history/` | League History Assist | Moved |
-| `points-to-win/` | Points to Win | Not started |
+| `points-to-win/` | Points to Win | Manual targets work with the page open. Push alerts and linked leagues next |
 
 The header and footer HTML is repeated in every page. When a tool moves in, update its links on every page.
 
@@ -54,3 +54,7 @@ Injury Assist and League History share one Supabase project. The server code sti
 ## Chrome extension
 
 `chrome-extension/` is "Fantasy Assist: ESPN Connect". To test: chrome://extensions, turn on Developer mode, Load unpacked, pick the folder. It currently points at the GitHub Pages test address. Before publishing, change that address in `popup.js`, `popup.html` and `manifest.json`. The older `fantasy-injury-tracker` copy is retired.
+
+## Points to Win
+
+`engine.js` holds the scoring and alert rules. The server uses a copy at `supabase/functions/_shared/ptw-engine.js` in the `fantasy-injury-tracker` repo (branch `points-to-win`), so change both together. To turn on push alerts: run migration `016_points_to_win.sql`, deploy `tick`, then finish the sign-in and sync part of `ptw.js` and set `PUSH` to true.

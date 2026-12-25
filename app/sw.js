@@ -1,5 +1,5 @@
 // Bump VERSION on every release so phones pick up the new files.
-const VERSION = "3.0.0";
+const VERSION = "3.0.1";
 const CACHE = "fit-" + VERSION;
 const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./injuries.js", "./config.js", "../site.css",
   "./icons/icon-96.png", "./icons/badge-96.png", "./icons/icon-192.png", "./icons/icon-512.png"];
