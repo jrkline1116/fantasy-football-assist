@@ -673,3 +673,10 @@ tr.flash > * { animation: pickflash 1.4s ease-out; }
 .glance-tbl th:nth-child(2), .glance-tbl td:nth-child(2),
 .glance-tbl th:nth-child(5), .glance-tbl td:nth-child(5) { text-align: left; padding-left: 14px; }
 .glance-tbl th:first-child { text-align: left; }
+
+/* linked leagues */
+.league-pick { display: inline-flex; align-items: center; gap: 8px; }
+.league-pick[hidden] { display: none; }
+.league-pick select { font: inherit; padding: 7px 10px; max-width: 230px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+.league-note { margin: 0; padding: 6px 4px 8px; color: var(--muted); font-size: 14px; }
+.team .flag.yours { display: inline-block; }

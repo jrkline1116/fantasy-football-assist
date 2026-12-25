@@ -64,3 +64,17 @@ export async function enablePush(sb) {
   if (error) throw error;
   return 'on';
 }
+
+/* ---------- linked leagues ---------- */
+
+export const normName = (s) => (s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.'’`]/g, '').replace(/-/g, ' ')
+  .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+// Defenses and running backs on every roster in each linked league:
+// [{ teamId, team, league, syncedAt, players: [{ name, pos, team, mine }] }]
+export async function linkedLeagues(sb) {
+  const { data, error } = await sb.functions.invoke('api', { body: { action: 'takenPlayers' } });
+  if (error || data?.error) throw error ?? new Error(data.error);
+  return data.leagues.map((l) => ({ ...l, players: l.players.map((p) => ({ ...p, team: TEAM_FIX[p.team] ?? p.team })) }));
+}
+// Names for a league picker. Two teams in one league also show the team name.
+export const leagueLabel = (l, all) => (all.filter((x) => x.league === l.league).length > 1 ? `${l.league}: ${l.team}` : l.league);

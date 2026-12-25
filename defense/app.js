@@ -60,7 +60,12 @@ const state = {
   sort: { key: 'prk', dir: 'asc' },   // 'prk' (D/ST rank), 'team' (A–Z) or a week number
   scoringKey: 'espn',
   sosRange: 'ros',    // 'ros' = rest of season, 'po' = fantasy playoffs (Weeks 15–17)
-  unavailable: new Set(),
+  unavailable: new Set(),   // what the grid shows as taken right now
+  manual: [],               // taken list kept by hand, used when no league is picked
+  leagues: [],              // linked leagues, when signed in
+  league: null,             // picked league's teamId, or '' for the manual list
+  changes: {},              // teamId -> { team: true/false } switches flipped by hand in a linked league
+  mine: new Set(),          // your own defense in the picked league
   storageKey: 'dst-grid',
 };
 
@@ -164,7 +169,10 @@ function loadUnavailable() {
     const raw = localStorage.getItem(state.storageKey);
     if (!raw) return;
     const saved = JSON.parse(raw);
-    state.unavailable = new Set(saved.unavailable ?? []);
+    state.manual = saved.unavailable ?? [];
+    state.unavailable = new Set(state.manual);
+    state.league = saved.league ?? null;
+    state.changes = saved.changes ?? {};
     els.hide.checked = !!saved.hide;
     if (PRESETS[saved.scoring]) state.scoringKey = saved.scoring;
     if (saved.sosRange === 'po' || saved.sosRange === 'ros') state.sosRange = saved.sosRange;
@@ -172,14 +180,65 @@ function loadUnavailable() {
 }
 
 function saveUnavailable() {
+  if (!currentLeague()) state.manual = [...state.unavailable];
   try {
     localStorage.setItem(state.storageKey, JSON.stringify({
-      unavailable: [...state.unavailable],
+      unavailable: state.manual,
+      league: state.league,
+      changes: state.changes,
       hide: els.hide.checked,
       scoring: state.scoringKey,
       sosRange: state.sosRange,
     }));
   } catch { /* storage unavailable */ }
+}
+
+/* ---------- linked leagues ---------- */
+
+const currentLeague = () => state.leagues.find((l) => l.teamId === state.league);
+
+// Fill the taken switches from the picked league, then apply any flipped by hand.
+function applyLeague() {
+  const l = currentLeague();
+  state.mine = new Set();
+  if (!l) state.unavailable = new Set(state.manual);
+  else {
+    const dst = l.players.filter((p) => p.pos === 'DEF' && state.data.teams[p.team]);
+    state.mine = new Set(dst.filter((p) => p.mine).map((p) => p.team));
+    state.unavailable = new Set(dst.filter((p) => !p.mine).map((p) => p.team));
+    for (const [t, taken] of Object.entries(state.changes[l.teamId] ?? {})) state.unavailable[taken ? 'add' : 'delete'](t);
+  }
+  els.clear.textContent = l ? 'Reset to league' : 'Clear taken';
+}
+
+async function loadLeagues() {
+  const note = document.getElementById('leagueNote'), box = document.getElementById('leaguePick');
+  try {
+    const acct = await import('../account.js?v=2');
+    const me = await acct.account();
+    if (!me) return;
+    note.textContent = 'Checking your leagues…';
+    state.leagues = await acct.linkedLeagues(me.sb);
+    if (!state.leagues.length) { note.innerHTML = '<a href="../#link">Link a league</a> to mark taken defenses automatically.'; return; }
+    // null means never chosen: start with the first league that uses defenses. '' means they picked the manual list.
+    if (state.league === null || (state.league && !currentLeague())) state.league = state.leagues.find((l) => l.players.some((p) => p.pos === 'DEF'))?.teamId ?? '';
+    const sel = box.querySelector('select');
+    sel.replaceChildren(new Option('My own list', ''), ...state.leagues.map((l) => new Option(acct.leagueLabel(l, state.leagues), l.teamId)));
+    sel.value = state.league;
+    const show = () => {
+      const l = currentLeague();
+      applyLeague(); render();
+      note.textContent = !l ? 'Mark taken defenses yourself with the switches.'
+        : !l.players.some((p) => p.pos === 'DEF') ? "No defenses are rostered in this league."
+        : `Rosters updated ${new Date(l.syncedAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. You can still flip any switch.`;
+    };
+    sel.addEventListener('change', () => { state.league = sel.value; show(); saveUnavailable(); });
+    box.hidden = false;
+    show();
+  } catch (e) {
+    console.error(e);
+    note.textContent = "Your leagues didn't load. Reload to try again, or use the switches.";
+  }
 }
 
 /* ---------- sorting ---------- */
@@ -548,7 +607,7 @@ function render() {
       (teams[t].logo ? `<img src="${teams[t].logo}" alt="" loading="lazy">` : '') +
       `<span class="who"><span class="nm">${teams[t].short}</span><span class="ab">${t} D/ST</span></span>` +
       (d ? `<span class="prk"><span class="prk-n">${ordinal(d.rank)}</span><span class="prk-p">${fmt(d.total)} pts (${fmt(d.avg)})</span></span>` : '') +
-      `<span class="flag">Taken</span>`;
+      `<span class="flag">Taken</span>` + (state.mine.has(t) && !isOut ? '<span class="flag yours">Yours</span>' : '');
     btn.addEventListener('click', () => openDefense(t));
     wrap.append(take, btn);
     th.append(wrap);
@@ -562,6 +621,8 @@ function render() {
 function toggleTeam(t) {
   if (state.unavailable.has(t)) state.unavailable.delete(t);
   else state.unavailable.add(t);
+  const l = currentLeague();
+  if (l) (state.changes[l.teamId] ??= {})[t] = state.unavailable.has(t);
   saveUnavailable();
   render();
 }
@@ -772,7 +833,8 @@ async function init() {
   });
   els.hide.addEventListener('change', () => { saveUnavailable(); render(); });
   els.clear.addEventListener('click', () => {
-    state.unavailable.clear();
+    const l = currentLeague();
+    if (l) { delete state.changes[l.teamId]; applyLeague(); } else state.unavailable.clear();
     saveUnavailable();
     render();
   });
@@ -804,6 +866,7 @@ async function init() {
 
   sortTeams();
   render();
+  loadLeagues();
 }
 
 init();

@@ -116,6 +116,11 @@ h1 { margin: 0; font: 700 clamp(30px, 4.5vw, 42px)/1 var(--display); letter-spac
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
 .panel h2 { margin: 0 0 2px; font: 700 20px/1.1 var(--display); letter-spacing: .02em; }
 .panel .hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.mine { margin-bottom: 14px; }
+.mine-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; }
+.mine .hint:last-of-type { margin-bottom: 4px; }
+.mine select { font: inherit; padding: 6px 10px; max-width: 230px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+.mine .val.open { text-decoration: underline; text-underline-offset: 3px; }
 .plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .plist li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); }
 .plist li:first-child { border-top: 0; }
@@ -242,6 +247,12 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
     <li><span class="badge b-DNP">DNP</span><span class="badge b-LP">LP</span> did not practice / limited this week</li>
     <li><span class="tr-up">▲</span><span class="tr-down">▼</span> usage up or down 5+ pts over last 4 games</li>
   </ul>
+
+  <section class="panel mine" id="mine" aria-label="Your backs">
+    <div class="mine-top"><h2>Your backs</h2><label id="leaguePick" hidden>League <select></select></label></div>
+    <p class="hint" id="mineNote"><a href="../#link">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
+    <ul class="plist" id="mineList"></ul>
+  </section>
 
   <section class="panels" aria-label="This week's highlights">
     <div class="panel">
@@ -512,6 +523,46 @@ document.getElementById('sub').textContent = `${DATA.season} season · stats thr
 setPressed('fmtTabs', 'aria-selected', state.fmt);
 setPressed('viewTabs', 'aria-pressed', state.view);
 render();
+</script>
+<script type="module">
+// Your backs: for each running back you roster in a linked league, who's next and is he available.
+import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=2';
+const $ = (id) => document.getElementById(id), nfl = (t) => ({ WAS: 'WSH', LA: 'LAR', JAC: 'JAX' }[t] ?? t);
+const key = (p) => `${normName(p.name)}|${nfl(p.team)}`;
+const backs = new Map(DATA.teams.flatMap((t) => [...t.backs, ...(t.out || [])].map((p) => [key(p), { p, t }])));
+const KEY = 'fha-league';
+function rows(l) {
+  const owner = new Map(l.players.filter((p) => p.pos === 'RB').map((p) => [key(p), p.mine ? 'mine' : 'taken']));
+  return l.players.filter((p) => p.pos === 'RB' && p.mine).map((p) => {
+    const hit = backs.get(key(p));
+    if (!hit) return { name: p.name, team: p.team, text: 'No workload data yet' };
+    const { p: me, t } = hit;
+    if (t.handcuff === me.id) return { name: me.name, team: p.team, badge: true, text: `Backs up ${byId(t.starter).name}` };
+    const next = t.starter === me.id && t.handcuff ? byId(t.handcuff) : t.backs.filter((b) => b.id !== me.id).sort((a, b) => b.share - a.share)[0];
+    if (!next) return { name: me.name, team: p.team, text: 'No clear backup' };
+    return { name: me.name, team: p.team, share: me.share, text: t.handcuff && t.starter === me.id ? 'Handcuff' : 'Shares the work with', next: next.name, own: owner.get(key(next)) ?? 'open' };
+  }).sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+}
+try {
+  const me = await account();
+  if (me) {
+    $('mineNote').textContent = 'Checking your leagues…';
+    const all = await linkedLeagues(me.sb);
+    if (!all.length) $('mineNote').innerHTML = '<a href="../#link">Link a league</a> to see the backup for each of your running backs.';
+    else {
+      const sel = $('leaguePick').querySelector('select');
+      sel.replaceChildren(...all.map((l) => new Option(leagueLabel(l, all), l.teamId)));
+      try { const v = localStorage.getItem(KEY); if (all.some((l) => l.teamId === v)) sel.value = v; } catch { /* private window */ }
+      const show = () => {
+        const list = rows(all.find((l) => l.teamId === sel.value));
+        $('mineNote').textContent = list.length ? 'Who gets the work next, and whether he\'s available in this league.' : 'You have no running backs in this league.';
+        $('mineList').innerHTML = list.map((r) => `<li><span class="who"><b>${esc(r.name)}</b><small>${esc(r.team ?? '')} · ${esc(r.text)}${r.next ? (r.text === 'Handcuff' ? ': ' : ' ') + esc(r.next) : ''}</small></span><span class="val ${r.own === 'open' ? 'open' : ''}">${{ open: 'Available', mine: 'Yours', taken: 'Taken' }[r.own] ?? ''}</span></li>`).join('');
+      };
+      sel.onchange = () => { try { localStorage.setItem(KEY, sel.value); } catch { /* private window */ } show(); };
+      $('leaguePick').hidden = false; show();
+    }
+  }
+} catch (e) { console.error(e); $('mineNote').textContent = "Your leagues didn't load. Reload to try again."; }
 </script>
 
 </body>

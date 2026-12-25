@@ -1,7 +1,7 @@
 // Points to Win page. Targets are saved in this browser. While the page is open it reads
 // live box scores straight from ESPN. For people who are signed in,
 // targets are also saved to the server, which sends alerts with the page closed.
-import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=1';
+import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=2';
 import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=1';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const time = (d) => new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d));
 
-const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, syncErr: false };
+const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, linked: 0, cfg: {}, autoTimer: null, syncErr: false };
 
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S.targets)); } catch { /* private window */ } }
@@ -32,7 +32,7 @@ async function refresh() {
       return { id: String(e.id), at: e.date, state: t.state, detail: t.shortDetail, away: team(side('away')), home: team(side('home')) };
     });
     const pre = { state: 'pre', detail: '', players: new Map() };
-    const ids = [...new Set(S.targets.filter((t) => !t.sent?.final).flatMap((t) => t.players.map((p) => String(p.game))))];
+    const ids = [...new Set(S.targets.filter((t) => !t.auto && !t.sent?.final).flatMap((t) => t.players.map((p) => String(p.game))))];
     await Promise.all(ids.map(async (id) => {
       const b = S.board.find((x) => x.id === id), have = S.games.get(id);
       if (have?.state === 'post') return;
@@ -40,7 +40,7 @@ async function refresh() {
       S.games.set(id, readGame(await getJson(`/summary?event=${id}`)));
     }));
     S.err = false; S.loadedAt = Date.now();
-    for (const t of S.targets) {
+    for (const t of S.targets.filter((x) => !x.auto)) { // linked leagues are scored on the server
       const ev = evaluate(t, S.games);
       const r = nextAlerts(t, ev, t.sent, t.opts);
       t.sent = r.sent;
@@ -50,7 +50,7 @@ async function refresh() {
     save();
   } catch (e) { console.error(e); S.err = true; }
   render();
-  const live = S.targets.some((t) => !t.sent?.final && evaluate(t, S.games).live);
+  const live = S.targets.some((t) => !t.auto && !t.sent?.final && evaluate(t, S.games).live);
   S.timer = setTimeout(refresh, S.err ? 30000 : live ? 15000 : 60000);
 }
 const team = (t) => ({ id: t.id, abbr: t.abbreviation, name: t.shortDisplayName ?? t.name });
@@ -70,22 +70,58 @@ const toData = (t) => ({ side: t.side, name: t.name, need: t.need, players: t.pl
 async function connect() {
   try {
     S.acct = await account();
-    if (S.acct) { await sync(); S.push = await pushState(); }
+    if (S.acct) { await sync(); S.push = await pushState(); await loadLinked(); }
   } catch (e) { console.error(e); S.syncErr = true; }
   renderPush();
 }
 // The server's list wins, except targets added here while signed out, which get uploaded.
-async function sync() {
+async function sync(quiet) {
   const { sb } = S.acct;
   const { data, error } = await sb.from('ptw_targets').select('id,data,sent,created_at').order('created_at', { ascending: false }).limit(30);
   if (error) throw error;
   const there = new Set(data.map((r) => r.id));
-  const fresh = S.targets.filter((t) => !t.saved && !there.has(t.id));
+  const fresh = S.targets.filter((t) => !t.auto && !t.saved && !there.has(t.id));
   const local = new Map(S.targets.map((t) => [t.id, t]));
   for (const t of fresh) if (!t.sent?.final) await upload(t);
   S.targets = [...fresh, ...data.map((r) => ({ ...local.get(r.id), ...r.data, id: r.id, saved: true, sent: { ...r.sent, ...local.get(r.id)?.sent } }))];
-  S.syncErr = false; save(); render(); refresh();
+  S.syncErr = false; save(); render(); if (!quiet) refresh();
 }
+/* ---------- linked leagues ---------- */
+
+async function loadLinked() {
+  const { sb } = S.acct;
+  const [t, s] = await Promise.all([sb.from('user_teams').select('id').not('league_team_id', 'is', null), sb.from('user_settings').select('ptw').maybeSingle()]);
+  if (t.error || s.error) throw t.error ?? s.error;
+  S.linked = t.data.length; S.cfg = s.data?.ptw ?? {};
+  renderAuto(); pollAuto();
+}
+async function saveCfg(patch) {
+  const { sb, user } = S.acct, cfg = { ...S.cfg, ...patch };
+  const { error } = await sb.from('user_settings').upsert({ user_id: user.id, ptw: cfg }, { onConflict: 'user_id' });
+  if (error) throw error;
+  S.cfg = cfg;
+}
+function renderAuto(err) {
+  const box = $('autoBox');
+  box.hidden = !S.acct;
+  if (!S.acct) return;
+  if (!S.linked) { box.innerHTML = '<a href="../#link">Link a league</a> and targets can be set for you.'; return; }
+  const c = S.cfg, row = (k, on, label) => `<label class="check"><input type="checkbox" data-cfg="${k}" ${on ? 'checked' : ''}> ${label}</label>`;
+  box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When one side of your matchup is finished, a target appears here with your league's own scoring. ESPN and Sleeper leagues.</p>${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points")}` : '')
+    + (err ? '<p class="err" role="alert">That didn\'t save. Try again.</p>' : '');
+}
+$('autoBox').onchange = async (e) => {
+  const k = e.target.dataset.cfg; if (!k) return;
+  try { await saveCfg({ [k]: e.target.checked }); renderAuto(); pollAuto(); } catch (x) { console.error(x); renderAuto(true); }
+};
+// The server updates these once a minute.
+async function pollAuto() {
+  clearTimeout(S.autoTimer);
+  if (!S.cfg.auto) return;
+  if (!document.hidden) try { await sync(true); } catch (e) { console.error(e); }
+  S.autoTimer = setTimeout(pollAuto, 30000);
+}
+
 async function upload(t) {
   if (!S.acct) return;
   const { error } = await S.acct.sb.from('ptw_targets').insert({ id: t.id, data: toData(t) });
@@ -131,6 +167,7 @@ function statusLine(t, ev) {
   return ev.status === 'ahead' ? ['good', `You lead by ${gap}`] : ['', `${gap} from tying it`];
 }
 function rowState(r) {
+  if (!r.game) return r.state === 'none' ? 'Not playing' : r.state === 'post' ? 'Final' : r.detail || '';
   const b = S.board.find((x) => x.id === String(r.game));
   if (r.state === 'post') return 'Final';
   if (r.state === 'in') return b?.detail ?? 'Live';
@@ -141,7 +178,7 @@ function finished(t, ev) { // keep a final score even after the game leaves the 
   return { ...ev, known: true, over: true, started: true, total: t.result.total, status: t.result.status, left: ev.need - t.result.total, rows: ev.rows.map((r) => ({ ...r, state: 'post', points: t.result.rows.find((x) => x.id === r.id)?.points ?? 0 })) };
 }
 function card(t) {
-  const ev = finished(t, evaluate(t, S.games)), [tone, line] = statusLine(t, ev);
+  const ev = t.auto ? t.live : finished(t, evaluate(t, S.games)), [tone, line] = statusLine(t, ev);
   const pct = ev.need > 0 ? Math.max(0, Math.min(100, (ev.total / ev.need) * 100)) : 100;
   return `<article class="card" data-id="${t.id}">
     <header><h3>${esc(t.name || (t.side === 'theirs' ? 'Their last players' : 'My last players'))}</h3><span class="chip">${t.side === 'theirs' ? 'Their players' : 'My players'}</span></header>
@@ -149,7 +186,7 @@ function card(t) {
     <div class="meter ${tone}" role="img" aria-label="${fmt(ev.total)} of ${fmt(ev.need)} points"><i style="width:${pct}%"></i></div>
     <p class="line ${tone}">${esc(line)}${ev.live ? ' <small>unofficial</small>' : ''}</p>
     <ul>${ev.rows.map((r) => `<li><span><b>${esc(r.name)}</b> <small>${esc(r.pos)}, ${esc(r.team)}</small></span><small>${esc(rowState(r))}</small><b class="pts">${fmt(r.points)}</b></li>`).join('')}</ul>
-    <footer><small>${rulesText(t.rules)}</small><button type="button" data-act="edit">Edit</button><button type="button" data-act="remove">Remove</button></footer>
+    <footer><small>${t.auto ? `${esc(t.auto.league)}, Week ${t.auto.week}` : rulesText(t.rules)}</small>${t.auto ? '' : '<button type="button" data-act="edit">Edit</button>'}<button type="button" data-act="remove">Remove</button></footer>
   </article>`;
 }
 const rulesText = (r) => `${r.rec === 1 ? 'PPR' : r.rec === 0.5 ? 'Half PPR' : 'Standard'}, ${r.passTd}-point passing TDs`;
@@ -242,7 +279,7 @@ $('add').onclick = () => openForm();
 $('list').onclick = (e) => {
   const act = e.target.dataset.act, id = e.target.closest('.card')?.dataset.id;
   if (act === 'edit') openForm(S.targets.find((t) => t.id === id));
-  if (act === 'remove') { S.targets = S.targets.filter((t) => t.id !== id); save(); render(); inBack(drop(id)); }
+  if (act === 'remove') { const auto = S.targets.find((t) => t.id === id)?.auto; if (auto) inBack(saveCfg({ skip: [...(S.cfg.skip ?? []), id].slice(-60) })); S.targets = S.targets.filter((t) => t.id !== id); save(); render(); inBack(drop(id)); }
 };
 $('form').onsubmit = (e) => { e.preventDefault(); submit(); };
 $('form').onclick = (e) => {
@@ -258,5 +295,5 @@ $('form').onchange = (e) => {
     e.target.value = ''; $('err').textContent = ''; picked();
   }
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); if (S.cfg.auto) pollAuto(); } });
 render(); renderPush(); refresh(); connect();
