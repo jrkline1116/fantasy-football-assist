@@ -63,6 +63,13 @@ async function main() {
     if (!r.ok) throw new Error(`GitHub ${method} ${path}: ${r.status}`);
     return r.json();
   };
+  if (process.env.TEST_ALERT === 'true') {
+    const t = await gh('issues', 'POST', { title: 'Test alert (nothing is wrong)', body: `@${repo.split('/')[0]} this is a test of the Fantasy Football Assist problem alerts. Nothing is wrong. A real alert looks like this and lists what's broken.` });
+    await wait(60000);
+    await gh(`issues/${t.number}`, 'PATCH', { state: 'closed' });
+    console.log('Test alert sent: issue', t.number);
+    return;
+  }
   const deps = {
     sb, key,
     get: (url, opts) => fetch(url, { ...opts, signal: AbortSignal.timeout(20000) }),
