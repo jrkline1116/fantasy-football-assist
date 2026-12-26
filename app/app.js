@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.1.1"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.1"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -147,11 +147,14 @@ async function loadAll() {
     else if (S.pendingLink) linkLeagueDlg();
   } catch (e) { showError(e); }
 }
+// New accounts start with every alert off. People pick what they want after linking a league, or in Settings.
+const ALL_OFF = { mode: "off", tx_on: false, upside: false, news: false, practice: false, waiver: false, bye: false };
+const anyOn = (s) => s.mode !== "off" || s.tx_on || s.practice !== false || s.waiver !== false || s.bye || !!s.ptw?.auto;
 async function ensureSettings() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Phoenix";
   let { data, error } = await sb.from("user_settings").select("*").maybeSingle();
   if (error) throw error;
-  if (!data) ({ data, error } = await sb.from("user_settings").insert({ timezone: tz }).select().single());
+  if (!data) ({ data, error } = await sb.from("user_settings").insert({ timezone: tz, ...ALL_OFF }).select().single());
   else if (data.timezone !== tz) ({ data, error } = await sb.from("user_settings").update({ timezone: tz }).eq("user_id", data.user_id).select().single());
   if (error) throw error;
   S.settings = data;
@@ -298,6 +301,11 @@ function updateAds() {
 function renderBanner() {
   const b = $("banner");
   if (S.waitingSW) { b.innerHTML = `<div class="bannerbox"><span>A new version is ready.</span><button class="btn small" data-act="applyUpdate">Update now</button></div>`; return; }
+  const hush = (() => { try { return localStorage.getItem("fit-quiet-ok") === "1"; } catch { return false; } })();
+  if (S.settings && !anyOn(S.settings) && S.teams.length && S.view !== "settings") { // nothing to send, so don't ask for notifications
+    b.innerHTML = hush ? "" : `<div class="bannerbox"><span>Your league alerts are off. Pick any you want.</span><span style="display:flex;gap:6px;flex-shrink:0"><button class="btn small" data-act="chooseAlerts">Choose alerts</button><button class="btn ghost small" data-act="quietOk" aria-label="Hide this">✕</button></span></div>`;
+    return;
+  }
   if (S.pushState === "off" && S.view !== "settings") { b.innerHTML = `<div class="bannerbox"><span>Turn on notifications to get alerts on this device.</span><button class="btn small" data-act="enablePush">Turn on</button></div>`; return; }
   // iPhone in Safari (not the home-screen app): alerts can't work here. Remind on every visit until they add it.
   let iosOff = false;
@@ -486,6 +494,38 @@ function trackedPlayers() {
 }
 
 const seg = (key, val, opts) => `<div class="seg" role="group">${Object.entries(opts).map(([k, v]) => `<button data-seg="${key}" data-val="${k}" aria-pressed="${val === k}">${v}</button>`).join("")}</div>`;
+const ALERTS_NOTE = "These cover all your leagues. If a switch is off, you won't get that alert. If/then rules and Points to Win targets you set yourself always send, and so does a notice if a league needs reconnecting.";
+const row = (s, key, name, hint, extra = "", off = false) => `<div class="setting"><div class="top"><span class="t">${name}</span><input type="checkbox" class="switch" data-toggle="${key}" aria-label="${name}" ${s[key] && !off ? "checked" : ""} ${off ? "disabled" : ""}></div>${extra}<div class="hint">${hint}</div></div>`;
+// Shared by Settings and the screen people see after linking a league.
+function alertRows(s) {
+  // these two only add to status alerts, so they can't do anything while status alerts are off everywhere
+  const off = s.mode === "off" && ![...S.teams, ...S.roster, ...S.links].some((x) => ["all", "impact"].includes(x.notify)), needs = off ? "<b>Turn on injury status changes first.</b> " : "";
+  return `<div class="setting"><div class="top"><span class="t">Injury status changes</span></div>${seg("mode", s.mode, MODES)}
+      <div class="hint">${s.mode === "impact" ? "Sent when a player is ruled out (Out, IR, suspended) or cleared to play. Skips new Questionable and Doubtful tags." : s.mode === "all" ? "Sent for every status change, including Questionable and Doubtful. This can be several a day." : "Off. You won't hear when a player's status changes."}</div></div>
+    ${row(s, "news", "Injury news", `${needs}Sent when a hurt player's injury report changes, even if his status didn't. This can be several a day.`, "", off)}
+    ${row(s, "upside", "Backup opportunities", `${needs}Sent when a starter is ruled out and a player of yours, or his handcuff, could get more work.`, "", off)}
+    ${row(s, "tx_on", "Pre-game check", "One summary of your starters before each kickoff window. Inactive lists come out about 90 minutes before.",
+      s.tx_on ? `<div class="tx"><output>T-${s.tx_minutes}</output><input type="range" min="5" max="120" step="5" value="${s.tx_minutes}" data-range="tx_minutes" aria-label="Minutes before kickoff"></div>` : "")}
+    ${row(s, "practice", "Practice reports", "One evening summary on practice days: who didn't practice, was limited, or went full.")}
+    ${row(s, "waiver", "Weekly waiver report", "Once a week, Tuesday at 8am: your injured players and next week's byes, each with a suggested backup.")}
+    ${row(s, "bye", "Bye-week warning", "Thursday at 9am, only when one of your starters is on bye.")}
+    <div class="setting"><div class="top"><span class="t">Points to Win</span><input type="checkbox" class="switch" data-ptw="auto" aria-label="Points to Win" ${s.ptw?.auto ? "checked" : ""}></div>
+      <div class="hint">When one side of your matchup is finished, sent when the last players tie it, take the lead or lose it, and when it's final. ESPN and Sleeper leagues.</div></div>`;
+}
+/* After linking a league, or from the banner: pick alerts right away instead of finding out later what was on. */
+function chooseDlg(title) {
+  S.choosing = title;
+  openDlg(`<div id="chooser">${chooser()}</div>`);
+  dlg.scrollTop = 0;
+}
+function chooser() {
+  const s = S.settings, on = anyOn(s);
+  return `<h3>${esc(S.choosing)}</h3>
+    <p class="sub"><b>Which alerts do you want?</b> ${on ? "You'll only get what's switched on here." : "Everything is off. Turn on only what you want."} You can change this any time in Settings.</p>
+    <div class="panel">${alertRows(s)}</div>
+    <div class="actions">${on && S.pushState === "off" && !iosBrowser() ? `<button class="btn" data-act="enablePush">Turn on notifications on this device</button><button class="btn ghost" data-act="closeDlg">Not now</button>`
+      : on && iosBrowser() ? `<button class="btn" data-act="iosHow">Next: set up your iPhone</button>` : `<button class="btn" data-act="closeDlg">${on ? "Done" : "Keep everything off"}</button>`}</div>`;
+}
 function viewSettings() {
   const s = S.settings;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -497,31 +537,18 @@ function viewSettings() {
     unknown: "Checking…",
   }[S.pushState];
   return `<h2>This device</h2>
-  <div class="panel"><div class="setting"><div class="top"><span class="t">Push notifications</span>
-    ${S.pushState === "off" ? `<button class="btn small" data-act="enablePush">Turn on</button>` : S.pushState === "on" ? `<button class="btn ghost small" data-act="testPush">Test</button>` : iosBrowser() ? `<button class="btn small" data-act="iosHow">Show me how</button>` : ""}</div>
+  <div class="panel"><div class="setting"><div class="top"><span class="t">Notifications on this device</span>
+    ${S.pushState === "off" ? `<button class="btn small" data-act="enablePush">Turn on</button>` : S.pushState === "on" ? `<span style="display:flex;gap:6px"><button class="btn ghost small" data-act="testPush">Test</button><button class="btn ghost small" data-act="disablePush">Turn off</button></span>` : iosBrowser() ? `<button class="btn small" data-act="iosHow">Show me how</button>` : ""}</div>
     <div class="hint">${esc(pushLine)}</div></div></div>
-  <h2>Alerts</h2><p class="sub">The default for every team. Teams, players, and links can override it.</p>
+  <h2>Which alerts you get</h2>
+  <p class="sub">${ALERTS_NOTE}</p>
+  <div class="panel">${alertRows(s)}</div>
+  <div class="actions"><button class="btn ghost small" data-act="allOff" ${anyOn(s) ? "" : "disabled"}>Turn all of these off</button></div>
+  <h2>Timing</h2>
   <div class="panel">
-    <div class="setting">${seg("mode", s.mode, MODES)}
-      <div class="hint">${s.mode === "impact" ? "Alerts when a player is ruled out (Out, IR, suspended) or cleared to play. Skips new Questionable and Doubtful tags." : s.mode === "all" ? "Every status change, including Questionable and Doubtful. Turn down to Out or cleared for fewer alerts." : "No status alerts. Pre-game and bye checks still follow their own switches."}</div></div>
-    <div class="setting"><div class="top"><span class="t">Pre-game check</span><input type="checkbox" class="switch" data-toggle="tx_on" aria-label="Pre-game check" ${s.tx_on ? "checked" : ""}></div>
-      <div class="tx"><output id="txOut">T-${s.tx_minutes}</output><input type="range" min="5" max="120" step="5" value="${s.tx_minutes}" data-range="tx_minutes" aria-label="Minutes before kickoff" ${s.tx_on ? "" : "disabled"}></div>
-      <div class="hint">One summary this many minutes before each kickoff window, covering starters playing in it. Inactive lists come out about 90 minutes before.</div></div>
-    <div class="setting"><div class="top"><span class="t">Upside alerts</span><input type="checkbox" class="switch" data-toggle="upside" aria-label="Upside alerts" ${s.upside ? "checked" : ""}></div>
-      <div class="hint">Handcuff and bench opportunities, like "starter out, start your backup."</div></div>
-    <div class="setting"><div class="top"><span class="t">Injury news</span><input type="checkbox" class="switch" data-toggle="news" aria-label="Injury news" ${s.news !== false ? "checked" : ""}></div>
-      <div class="hint">An alert whenever the injury report changes for a hurt player you have or are watching, even if his status didn't change.</div></div>
-    <div class="setting"><div class="top"><span class="t">Practice reports</span><input type="checkbox" class="switch" data-toggle="practice" aria-label="Practice reports" ${s.practice !== false ? "checked" : ""}></div>
-      <div class="hint">One evening summary on practice days: who didn't practice, was limited, or went full, for your players and the players they depend on.</div></div>
-    <div class="setting"><div class="top"><span class="t">Hold Monday news until Tuesday</span><input type="checkbox" class="switch" data-toggle="hold_monday" aria-label="Hold Monday news until Tuesday" ${s.hold_monday !== false ? "checked" : ""}></div>
-      <div class="hint">On Mondays, updates for players who already played that week wait for Tuesday morning, then arrive once with each player's latest status. Monday night players still alert live.</div></div>
-    <div class="setting"><div class="top"><span class="t">Weekly waiver report</span><input type="checkbox" class="switch" data-toggle="waiver" aria-label="Weekly waiver report" ${s.waiver !== false ? "checked" : ""}></div>
-      <div class="hint">Tuesday at 8am: your Out, Doubtful, IR, and suspended players plus next week's byes, each with a suggested backup. Linked leagues show whether the backup is available or taken.</div></div>
-    <div class="setting"><div class="top"><span class="t">Bye-week warning</span><input type="checkbox" class="switch" data-toggle="bye" aria-label="Bye-week warning" ${s.bye ? "checked" : ""}></div>
-      <div class="hint">Thursday at 9am when a starter's team is on bye.</div></div>
-    <div class="setting"><div class="top"><span class="t">Quiet hours</span><input type="checkbox" class="switch" data-toggle="quiet_on" aria-label="Quiet hours" ${s.quiet_on ? "checked" : ""}></div>
-      <div class="grid2" style="margin-top:10px"><div><label class="f" for="qs">From</label><input type="time" id="qs" data-time="quiet_start" value="${s.quiet_start.slice(0, 5)}"></div><div><label class="f" for="qe">Until</label><input type="time" id="qe" data-time="quiet_end" value="${s.quiet_end.slice(0, 5)}"></div></div>
-      <div class="hint">Ruled-out alerts and pre-game checks still come through. Everything else waits until quiet hours end. Time zone: ${esc(s.timezone)}.</div></div>
+    ${row(s, "quiet_on", "Quiet hours", `Ruled-out alerts, pre-game checks, bye warnings and Points to Win still come through. Everything else waits until quiet hours end. Time zone: ${esc(s.timezone)}.`,
+      `<div class="grid2" style="margin-top:10px"><div><label class="f" for="qs">From</label><input type="time" id="qs" data-time="quiet_start" value="${s.quiet_start.slice(0, 5)}"></div><div><label class="f" for="qe">Until</label><input type="time" id="qe" data-time="quiet_end" value="${s.quiet_end.slice(0, 5)}"></div></div>`)}
+    ${row(s, "hold_monday", "Hold Monday news until Tuesday", "On Mondays, updates for players who already played that week wait for Tuesday morning, then arrive once with each player's latest status. Monday night players still alert live.")}
   </div>
   <h2>Account</h2>
   <div class="panel"><div class="setting"><div class="top"><span>${esc(S.session?.user?.email || "")}</span><button class="btn ghost small" data-act="signOut">Sign out</button></div></div>
@@ -760,25 +787,12 @@ function iosNextStepsDlg(title) {
     </ol>
     <div class="actions"><button class="btn" data-act="closeDlg">Got it</button></div>`);
 }
-const androidBrowser = () => {
-  if (!/Android/i.test(navigator.userAgent)) return false;
-  let fromPlay = false;
-  try { fromPlay = sessionStorage.getItem("fit-play") === "1"; } catch { /* ignore */ }
-  return !fromPlay && !matchMedia("(display-mode: standalone)").matches && !matchMedia("(display-mode: fullscreen)").matches;
-};
-function androidNextStepsDlg(title) {
-  openDlg(`<h3>${esc(title)}</h3>
-    <p class="sub">You're all set. Turn on notifications in <b>Settings</b> and alerts will come to this phone.</p>
-    <div class="actions"><button class="btn" data-act="closeDlg">Got it</button></div>`);
-}
 async function afterLink(r, label) {
   await refresh(true);
   if (r.teamId) {
     S.activeTeam = r.teamId; localStorage.setItem("fit-team", r.teamId);
     closeDlg(); location.hash = "teams"; render();
-    if (iosBrowser()) return iosNextStepsDlg(`${label === "Team" ? "Team claimed" : `${label} linked`}`);
-    if (androidBrowser()) return androidNextStepsDlg(`${label === "Team" ? "Team claimed" : `${label} linked`}`);
-    toast(`${label} linked`, "Your roster is in, with QB and teammate links added. It stays in sync automatically.");
+    chooseDlg(label === "Team" ? "Team claimed" : `${label} linked`);
   } else {
     S.pendingJoin = r.inviteCode; joinDlg("We couldn't tell which team is yours. Pick it below.");
   }
@@ -1003,8 +1017,21 @@ async function enablePush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.VAPID_PUBLIC_KEY) });
     await saveSub(sub);
-    S.pushState = "on"; render();
+    S.pushState = "on"; render(); if (dlg.open && $("chooser")) closeDlg();
     toast("Notifications are on", "Tap Send test notification on the Alerts tab to check.");
+  } catch (e) { showError(e); }
+}
+
+async function disablePush() { // this device only; other devices and the alert switches stay as they are
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) {
+      const { error } = await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      if (error) throw error;
+      await sub.unsubscribe();
+    }
+    S.pushState = "off"; render();
+    toast("Notifications are off", "This device won't get any alerts.");
   } catch (e) { showError(e); }
 }
 
@@ -1033,6 +1060,10 @@ document.addEventListener("click", async (e) => {
       case "closeDlg": return closeDlg();
       case "applyUpdate": S.waitingSW?.postMessage("skipWaiting"); return;
       case "enablePush": return enablePush();
+      case "disablePush": return disablePush();
+      case "chooseAlerts": return chooseDlg("Your alerts");
+      case "allOff": return saveSetting({ ...ALL_OFF, ptw: { ...S.settings.ptw, auto: false } });
+      case "quietOk": try { localStorage.setItem("fit-quiet-ok", "1"); } catch { /* ignore */ } return renderBanner();
       case "newTeam": return newTeamDlg();
       case "manualTeam": return manualTeamDlg();
       case "benchOn": { t.bench_snooze_until = null; render(); bg(sb.from("user_teams").update({ bench_snooze_until: null }).eq("id", t.id)); return; }
@@ -1205,7 +1236,7 @@ document.addEventListener("input", (e) => {
   const el = e.target;
   if (el.classList.contains("gq")) { clearTimeout(searchTimer); const i = +el.dataset.row, v = el.value; const slot = document.querySelector(`.slotsel[data-slotrow="${i}"]`).value; searchTimer = setTimeout(() => runGridSearch(i, v, slot), 180); return; }
   if (el.id === "q") { clearTimeout(searchTimer); const v = el.value; searchTimer = setTimeout(() => runSearch(v), 250); }
-  else if (el.dataset.range) { const o = $("txOut"); if (o) o.textContent = "T-" + el.value; }
+  else if (el.dataset.range) { const o = el.closest(".setting")?.querySelector("output"); if (o) o.textContent = "T-" + el.value; }
 });
 document.addEventListener("change", async (e) => {
   const el = e.target;
@@ -1216,6 +1247,7 @@ document.addEventListener("change", async (e) => {
     return;
   }
   if (el.dataset.toggle) saveSetting({ [el.dataset.toggle]: el.checked });
+  else if (el.dataset.ptw) saveSetting({ ptw: { ...S.settings.ptw, [el.dataset.ptw]: el.checked } });
   else if (el.dataset.range) saveSetting({ [el.dataset.range]: +el.value });
   else if (el.dataset.time && el.value) saveSetting({ [el.dataset.time]: el.value });
   else if (["ruT", "ruA", "ruB"].includes(el.id)) rulePreview();
@@ -1230,10 +1262,17 @@ document.addEventListener("keydown", (e) => {
 });
 
 async function saveSetting(patch) {
-  Object.assign(S.settings, patch);
-  render();
+  const before = Object.fromEntries(Object.keys(patch).map((k) => [k, S.settings[k]]));
+  Object.assign(S.settings, patch); redrawSettings();
   const { error } = await sb.from("user_settings").update({ ...patch, updated_at: new Date().toISOString() }).eq("user_id", S.settings.user_id);
-  if (error) showError(error);
+  if (error) { Object.assign(S.settings, before); redrawSettings(); showError(error); } // never show a switch as off if it didn't save
+}
+function redrawSettings() { // keeps keyboard focus on the switch that was just used
+  const d = document.activeElement?.dataset ?? {}, inDlg = !!document.activeElement?.closest?.("#dlgBody");
+  render();
+  if (dlg.open && $("chooser")) $("chooser").innerHTML = chooser();
+  const k = ["toggle", "ptw", "range", "time"].find((x) => d[x]), sel = d.seg ? `[data-seg="${d.seg}"][data-val="${d.val}"]` : k ? `[data-${k}="${d[k]}"]` : "";
+  if (sel) (inDlg ? dlgBody : $("view")).querySelector(sel)?.focus({ preventScroll: true });
 }
 
 /* ---------------- small ui helpers ---------------- */

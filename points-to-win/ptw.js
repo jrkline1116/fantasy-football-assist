@@ -179,7 +179,7 @@ function renderPush() {
   const box = $('pushNote');
   if (S.syncErr) box.innerHTML = "Your targets didn't save to your account, so alerts may only show on this page. <button type=\"button\" class=\"linkish\" data-push=\"retry\">Try again</button>";
   else if (!S.acct) box.innerHTML = hasSession() ? 'Checking your account…' : `Keep this page open to follow along. For alerts with the page closed, <a href="${signInUrl}">sign in on the Injury page</a>, then come back here.`;
-  else if (S.push === 'on') box.innerHTML = '<b>Alerts are on for this device.</b> You can close this page. Alerts usually arrive a minute or two after the play, sometimes longer, and they skip your quiet hours.';
+  else if (S.push === 'on') box.innerHTML = '<b>Alerts are on for this device.</b> You can close this page. Alerts usually arrive a minute or two after the play, sometimes longer, even during quiet hours. <a href="../app/#settings">Choose which alerts you get</a>';
   else if (S.push === 'denied') box.innerHTML = "Notifications are blocked. Allow them for this site in your browser's settings, then reload.";
   else if (S.push === 'unsupported') box.innerHTML = isIos() ? 'To get alerts on iPhone, <a href="../#phone">add this site to your home screen</a> and open it from there.' : "This browser can't get alerts. Your targets are saved, and alerts still go to your other devices where they're on.";
   else box.innerHTML = 'Your targets are saved to your account. <button type="button" class="btn small" data-push="on">Turn on alerts for this device</button>';

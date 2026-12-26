@@ -34,7 +34,7 @@ dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);border
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 .btn.small{min-height:44px;padding:6px 14px;margin:6px 0}.linkish{border:0;background:none;color:var(--focus);font-weight:600;min-height:44px;cursor:pointer}
 
-.auto { background: var(--surface, #fff); border: 1px solid var(--line, #d5dbe1); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+.auto { background: var(--surface, #fff); border: 1px solid var(--line, #d5dbe1); border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
 .auto .check { margin: 2px 0; }
 .auto .hint { margin: 2px 0 6px; }
 
