@@ -3,7 +3,11 @@
 // targets are also saved to the server, which sends alerts with the page closed.
 import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=3';
 import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=2';
+<<<<<<< HEAD
 import { evaluateBoth, fromSleeper } from './sleeper.js?v=1';
+=======
+import { loadPlayers, findPlayers } from './search.js?v=1';
+>>>>>>> main
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const KEY = 'ptw-targets';
@@ -12,8 +16,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const time = (d) => new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d));
 
+<<<<<<< HEAD
 const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, linked: 0, cfg: {}, autoTimer: null, syncErr: false, sleeper: new Map(), ids: new Map(), week: null, sleeperAt: 0 };
 const SETTLE = 5 * 60e3; // same wait as the server before ESPN alone decides a final
+=======
+const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, linked: 0, cfg: {}, autoTimer: null, syncErr: false, all: null, found: [] };
+>>>>>>> main
 
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S.targets)); } catch { /* private window */ } }
@@ -61,7 +69,11 @@ async function refresh() {
   clearTimeout(S.timer);
   try {
     const d = await getJson('/scoreboard');
+<<<<<<< HEAD
     S.week = Number(d.season?.type) === 2 && d.season.year && d.week?.number ? `${d.season.year}/${d.week.number}` : null; // week numbers restart in the playoffs
+=======
+    S.season = d.season?.year;
+>>>>>>> main
     S.board = d.events.map((e) => {
       const c = e.competitions[0], t = e.status.type, side = (h) => c.competitors.find((x) => x.homeAway === h).team;
       return { id: String(e.id), at: e.date, state: t.state, detail: t.shortDetail, away: team(side('away')), home: team(side('home')) };
@@ -254,9 +266,18 @@ function drawForm() {
   $('form').innerHTML = `<h2 id="dlgTitle">${d.id ? 'Edit target' : 'Set a target'}</h2>
     ${seg('side', d.side, [['mine', 'My players'], ['theirs', 'Their players']], 'Who are you watching?')}
     <p class="hint" id="sideHint"></p>
+<<<<<<< HEAD
     <label class="f" for="gameSel">Players still to finish</label>
     ${open.length ? `<select id="gameSel">${open.map((g) => `<option value="${g.id}" ${g.id === d.game ? 'selected' : ''}>${esc(g.away.name)} at ${esc(g.home.name)}, ${g.state === 'in' ? 'live now' : time(g.at)}</option>`).join('')}</select>
     <select id="playerSel" aria-label="Player"><option value="">Loading players…</option></select>` : '<p class="hint">There are no games to pick from right now. Check back closer to the next kickoff.</p>'}
+=======
+    <label class="f" for="find">Players still to finish</label>
+    ${open.length ? `<input id="find" type="search" placeholder="Search a player or team" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <p class="hint" id="findNote" role="status"></p>
+    <ul id="found"></ul>
+    <details id="byGame"><summary>Or pick from a game</summary><select id="gameSel" aria-label="Game">${open.map((g) => `<option value="${g.id}" ${g.id === d.game ? 'selected' : ''}>${esc(g.away.name)} at ${esc(g.home.name)}, ${g.state === 'in' ? 'live now' : time(g.at)}</option>`).join('')}</select>
+    <select id="playerSel" aria-label="Player"><option value="">Loading players…</option></select></details>` : '<p class="hint">No games are left this week. Check back when the next week starts.</p>'}
+>>>>>>> main
     <div id="picked"></div>
     <label class="f" for="need">Points they need in total</label>
     <input id="need" type="number" inputmode="decimal" step="0.01" min="0" max="500" value="${esc(d.need)}" placeholder="14">
@@ -271,7 +292,7 @@ function drawForm() {
     <label class="check"><input type="checkbox" id="oTie" ${d.opts.tie !== false ? 'checked' : ''}> Tell me when it's tied</label>
     <p class="err" id="err" role="alert"></p>
     <div class="actions"><button type="submit" class="btn">${d.id ? 'Save changes' : 'Start tracking'}</button><button type="button" class="btn ghost" data-act="cancel">Cancel</button></div>`;
-  hints(); picked(); if (open.length) players();
+  hints(); picked(); if (open.length) { players(); everyone(); }
 }
 function hints() {
   const theirs = S.draft.side === 'theirs';
@@ -296,6 +317,34 @@ async function players() {
     if ($('gameSel')?.value !== id) return;
     $('playerSel').innerHTML = '<option value="">Add a player…</option>' + S.rosters.get(id).map((r) => `<optgroup label="${esc(r.team.name)}">${r.list.map((p) => `<option value="${p.id}">${esc(p.name)}${isDst(p) ? '' : ` (${p.pos})`}</option>`).join('')}</optgroup>`).join('');
   } catch (e) { console.error(e); if ($('playerSel')) $('playerSel').innerHTML = '<option value="">Players didn\'t load. Pick the game again.</option>'; }
+}
+// Search covers every game this week. If the list won't load, the game picker still works.
+async function everyone() {
+  if (S.all) return;
+  try { S.all = await loadPlayers(S.season ?? new Date().getFullYear()); } catch (e) { console.error(e); S.all = false; if ($('byGame')) $('byGame').open = true; }
+  search();
+}
+function search() {
+  if (!$('find')) return;
+  const typed = $('find').value.trim();
+  S.found = S.all && typed ? findPlayers(typed, S.all, S.board) : [];
+  $('findNote').textContent = S.all === false ? "Search didn't load. Pick from a game instead." : typed.length < 2 ? '' : !S.all ? 'Loading players…' : S.found.length ? '' : 'No match. Check the spelling, or pick from a game.';
+  $('found').innerHTML = S.found.map((p, i) => {
+    const on = S.draft.players.some((x) => x.id === p.id), g = p.game, off = on || !g || g.state === 'post';
+    return `<li><button type="button" data-find="${i}" ${off ? 'disabled' : ''}><span><b>${esc(p.name)}</b> <small>${esc([p.pos, p.team].filter(Boolean).join(', '))}</small></span><small>${on ? 'Added' : !g ? 'No game this week' : g.state === 'post' ? 'Game over' : g.state === 'in' ? 'Live now' : time(g.at)}</small></button></li>`;
+  }).join('');
+}
+function add(p) {
+  const d = S.draft;
+  if (d.players.some((x) => x.id === p.id)) return;
+  if (d.players.length >= 12) { $('err').textContent = 'A target can have up to 12 players.'; return; }
+  d.players.push(p); $('err').textContent = ''; picked();
+}
+function addFound(i) {
+  const p = S.found[i];
+  if (!p?.game || p.game.state === 'post') return;
+  add({ id: p.id, name: p.name, pos: p.pos, team: p.team, game: p.game.id });
+  $('find').value = ''; search(); $('find').focus();
 }
 function keepTyped() { // redraws must not lose what was typed
   const d = S.draft, val = (n2) => Number(document.querySelector(`input[name=${n2}]:checked`).value);
@@ -328,15 +377,21 @@ $('list').onclick = (e) => {
 $('form').onsubmit = (e) => { e.preventDefault(); submit(); };
 $('form').onclick = (e) => {
   if (e.target.dataset.act === 'cancel') $('dlg').close();
-  if (e.target.dataset.drop) { S.draft.players = S.draft.players.filter((p) => p.id !== e.target.dataset.drop); picked(); }
+  if (e.target.dataset.drop) { S.draft.players = S.draft.players.filter((p) => p.id !== e.target.dataset.drop); picked(); search(); }
+  const hit = e.target.closest('[data-find]'); if (hit) addFound(Number(hit.dataset.find));
+};
+$('form').oninput = (e) => { if (e.target.id === 'find') search(); };
+$('form').onkeydown = (e) => { // Enter adds the top match, it doesn't save the form
+  if (e.key !== 'Enter' || e.target.id !== 'find') return;
+  e.preventDefault(); addFound(S.found.findIndex((p) => p.game && p.game.state !== 'post' && !S.draft.players.some((x) => x.id === p.id)));
 };
 $('form').onchange = (e) => {
   if (e.target.name === 'side') { S.draft.side = e.target.value; hints(); }
   if (e.target.id === 'gameSel') players();
   if (e.target.id === 'playerSel' && e.target.value) {
     const p = S.rosters.get($('gameSel').value).flatMap((r) => r.list).find((x) => x.id === e.target.value);
-    if (p && !S.draft.players.some((x) => x.id === p.id) && S.draft.players.length < 12) S.draft.players.push(p);
-    e.target.value = ''; $('err').textContent = ''; picked();
+    if (p) add(p);
+    e.target.value = ''; search();
   }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); if (S.cfg.auto) pollAuto(); } });
