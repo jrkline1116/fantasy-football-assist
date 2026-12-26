@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '8,38 * * * *'   # twice an hour; GitHub often starts these late
   workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test alert (opens an issue, then closes it)
+        type: boolean
+        default: false
 
 concurrency:
   group: site-health
@@ -28,3 +33,4 @@ jobs:
       - run: node scripts/site-health.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          TEST_ALERT: ${{ inputs.test }}
