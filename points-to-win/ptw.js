@@ -1,8 +1,9 @@
 // Points to Win page. Targets are saved in this browser. While the page is open it reads
-// live box scores straight from ESPN. For people who are signed in,
+// live box scores straight from ESPN. For people who are signed in, it also reads Sleeper's stats, the way the alerts do;
 // targets are also saved to the server, which sends alerts with the page closed.
 import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=3';
 import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=2';
+import { evaluateBoth, fromSleeper } from './sleeper.js?v=1';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const KEY = 'ptw-targets';
@@ -11,7 +12,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const time = (d) => new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d));
 
-const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, linked: 0, cfg: {}, autoTimer: null, syncErr: false };
+const S = { targets: load(), board: [], games: new Map(), loadedAt: null, err: false, draft: null, rosters: new Map(), timer: null, acct: null, push: null, linked: 0, cfg: {}, autoTimer: null, syncErr: false, sleeper: new Map(), ids: new Map(), week: null, sleeperAt: 0 };
+const SETTLE = 5 * 60e3; // same wait as the server before ESPN alone decides a final
 
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S.targets)); } catch { /* private window */ } }
@@ -23,10 +25,43 @@ async function getJson(path) {
 
 /* ---------- live data ---------- */
 
+// Alerts use whichever of ESPN and Sleeper is ahead, so a signed-in page reads both too. Otherwise an alert could
+// arrive before the page shows the same score. Null means Sleeper didn't answer: ESPN still works on its own.
+async function readSleeper() {
+  if (!S.acct || !S.week) { S.sleeper = new Map(); return; }
+  const want = [...new Set(S.targets.filter((t) => !t.auto && !t.sent?.final).flatMap((t) => t.players)
+    .filter((p) => !isDst(p) && ['in', 'post'].includes(S.board.find((g) => g.id === String(p.game))?.state)).map((p) => String(p.id)))];
+  if (!want.length) { S.sleeper = new Map(); return; }
+  if (Date.now() - S.sleeperAt < 25000 && want.every((id) => S.ids.has(id))) return; // it's one big file, so not every time
+  try {
+    const ask = want.filter((id) => !S.ids.has(id));
+    if (ask.length) {
+      const { data, error } = await S.acct.sb.from('nfl_players').select('id,espn_id').in('espn_id', ask);
+      if (error) throw error;
+      ask.forEach((id) => S.ids.set(id, data.find((p) => p.espn_id === id)?.id ?? null));
+    }
+    if (!want.some((id) => S.ids.get(id))) { S.sleeper = new Map(); return; }
+    const res = await fetch(`https://api.sleeper.app/v1/stats/nfl/regular/${S.week}`, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) throw new Error(`Sleeper HTTP ${res.status}`);
+    const all = await res.json();
+    S.sleeper = new Map(want.filter((id) => all[S.ids.get(id)]).map((id) => [id, fromSleeper(all[S.ids.get(id)])]));
+    S.sleeperAt = Date.now();
+  } catch (e) { console.error(e); S.sleeper = null; }
+}
+// Where a target stands. Same rules as the server's ptw.ts.
+function look(t) {
+  const espn = evaluate(t, S.games);
+  if (t.sent?.final || !espn.known) return espn;
+  const ev = evaluateBoth(t, S.games, S.sleeper);
+  if (!ev.over || ev.agree || (t.overAt && Date.now() - t.overAt >= SETTLE)) return ev.over ? espn : ev;
+  return { ...ev, over: false };
+}
+
 async function refresh() {
   clearTimeout(S.timer);
   try {
     const d = await getJson('/scoreboard');
+    S.week = Number(d.season?.type) === 2 && d.season.year && d.week?.number ? `${d.season.year}/${d.week.number}` : null; // week numbers restart in the playoffs
     S.board = d.events.map((e) => {
       const c = e.competitions[0], t = e.status.type, side = (h) => c.competitors.find((x) => x.homeAway === h).team;
       return { id: String(e.id), at: e.date, state: t.state, detail: t.shortDetail, away: team(side('away')), home: team(side('home')) };
@@ -39,9 +74,12 @@ async function refresh() {
       if (b?.state === 'pre') { S.games.set(id, pre); return; }
       S.games.set(id, readGame(await getJson(`/summary?event=${id}`)));
     }));
+    await readSleeper();
     S.err = false; S.loadedAt = Date.now();
     for (const t of S.targets.filter((x) => !x.auto)) { // linked leagues are scored on the server
-      const ev = evaluate(t, S.games);
+      if (evaluate(t, S.games).over) t.overAt ??= Date.now(); else delete t.overAt;
+      const ev = look(t);
+      if (t.sent?.hit && !t.sent.lost && !ev.over && ev.sure === false && ev.status !== 'ahead') continue; // ESPN alone may just be late
       const r = nextAlerts(t, ev, t.sent, t.opts);
       t.sent = r.sent;
       if (ev.known && ev.over) t.result = { total: ev.total, status: ev.status, rows: ev.rows.map(({ id, points }) => ({ id, points })) };
@@ -50,7 +88,7 @@ async function refresh() {
     save();
   } catch (e) { console.error(e); S.err = true; }
   render();
-  const live = S.targets.some((t) => !t.auto && !t.sent?.final && evaluate(t, S.games).live);
+  const live = S.targets.some((t) => !t.auto && !t.sent?.final && look(t).live);
   S.timer = setTimeout(refresh, S.err ? 30000 : live ? 15000 : 60000);
 }
 const team = (t) => ({ id: t.id, abbr: t.abbreviation, name: t.shortDisplayName ?? t.name });
@@ -178,7 +216,7 @@ function finished(t, ev) { // keep a final score even after the game leaves the 
   return { ...ev, known: true, over: true, started: true, total: t.result.total, status: t.result.status, left: ev.need - t.result.total, rows: ev.rows.map((r) => ({ ...r, state: 'post', points: t.result.rows.find((x) => x.id === r.id)?.points ?? 0 })) };
 }
 function card(t) {
-  const ev = t.auto ? t.live : finished(t, evaluate(t, S.games)), [tone, line] = statusLine(t, ev);
+  const ev = t.auto ? t.live : finished(t, look(t)), [tone, line] = statusLine(t, ev);
   const pct = ev.need > 0 ? Math.max(0, Math.min(100, (ev.total / ev.need) * 100)) : 100;
   return `<article class="card" data-id="${t.id}">
     <header><h3>${esc(t.name || (t.side === 'theirs' ? 'Their last players' : 'My last players'))}</h3><span class="chip">${t.side === 'theirs' ? 'Their players' : 'My players'}</span></header>
