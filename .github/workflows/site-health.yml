@@ -1,0 +1,30 @@
+name: Site health
+
+# Checks the pages, the backend and the data jobs. If something is wrong twice in a row it opens a
+# GitHub issue that mentions the owner, which GitHub emails. It closes the issue once things are working.
+on:
+  schedule:
+    - cron: '8,38 * * * *'   # twice an hour; GitHub often starts these late
+  workflow_dispatch:
+
+concurrency:
+  group: site-health
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node scripts/site-health.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
