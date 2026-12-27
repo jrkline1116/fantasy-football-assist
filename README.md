@@ -64,3 +64,7 @@ Injury Assist and League History share one Supabase project. The server code sti
 `engine.js` holds the scoring and alert rules. The server uses a copy at `supabase/functions/_shared/ptw-engine.js` in the `fantasy-injury-tracker` repo (branch `points-to-win`), so change both together. The server part is live: table `ptw_targets` (migration 016) and the `tick` function check targets every minute.
 
 `account.js` in the root lets any page use the Injury sign-in, read the person's players and turn on notifications.
+
+## Ask (private beta)
+
+`ask/` isn't linked anywhere and has noindex. The `ask` server function in `fantasy-injury-tracker` decides who can use it. `.github/workflows/update-ask.yml` runs `ask/scripts/build_data.py` every morning in season and writes `ask/data/stats.json` from nflverse (CC BY 4.0, keep the credit line). Add coaching changes by hand to `ask/data/events.json`. Before opening it to everyone: update `privacy.html`, remove noindex, add it to the menus and sitemap.
