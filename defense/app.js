@@ -21,13 +21,6 @@ const PRESETS = {
 };
 let SCORING = PRESETS.espn;
 
-// Custom scoring (paid beta). Set the price and, once payments are set up,
-// a checkout link (Stripe Payment Link, Buy Me a Coffee membership, etc.).
-const CUSTOM = {
-  price: '$X.XX',
-  checkoutUrl: '',   // not used yet; popup says pricing is coming later
-};
-
 // ESPN-style colors: low ranks red, high ranks green.
 const tierFor = (rank) => (rank <= 10 ? 'bad' : rank >= 21 ? 'good' : 'mid');
 
@@ -40,8 +33,6 @@ const els = {
   takenCount: $('takenCount'),
   scoringNote: $('scoringNote'),
   tabs: $('scoringTabs'),
-  custom: $('customDialog'),
-  customBody: $('customBody'),
   clear: $('clearUnavailable'),
   detail: $('detail'),
   detailBody: $('detailBody'),
@@ -771,21 +762,6 @@ function selectScoring(key) {
   render();
 }
 
-function openCustom() {
-  els.customBody.innerHTML = `
-    <span class="beta">Beta</span>
-    <h2 id="customTitle">Import your league's defensive rules?</h2>
-    <p>Enter your league's D/ST scoring once (sacks, turnovers, points allowed, yards allowed)
-      and every rank, average and breakdown on the grid recalculates to match. Save each league
-      under its own name and switch between them with a tab.</p>
-    <p class="price-soon">Pricing options coming at a later date.</p>
-    <div class="c-actions">
-      <button type="button" class="btn primary c-close">Got it</button>
-    </div>
-    <p class="c-note">Custom scoring is a beta feature and may change as we improve it.</p>`;
-  els.custom.showModal();
-}
-
 /* ---------- boot ---------- */
 
 async function init() {
@@ -804,7 +780,7 @@ async function init() {
   state.storageKey = `dst-grid-${data.season}`;
   const abbrs = Object.keys(data.teams);
   state.matchups = buildMatchups(data.schedule, Math.max(data.currentWeek, firstOpenWeek(data.schedule, data.currentWeek)));
-  state.weeks = Object.keys(state.matchups).map(Number).sort((a, b) => a - b);
+  state.weeks = data.schedule.some((g) => !isOver(g)) ? Object.keys(state.matchups).map(Number).sort((a, b) => a - b) : [];
   state.planWeek = findPlanWeek(data.schedule, state.weeks);
   state.teams = abbrs.slice();
 
@@ -814,9 +790,9 @@ async function init() {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
   els.sub.textContent = state.weeks.length
-    ? `${data.season} season, Weeks ${state.weeks[0]}–${state.weeks.at(-1)}. ` +
-      `Ranks through Week ${throughWeek}. Updated ${updated}.`
-    : `${data.season} regular season is over.`;
+    ? `${data.season} season, ${state.weeks.length > 1 ? `Weeks ${state.weeks[0]}–${state.weeks.at(-1)}` : `Week ${state.weeks[0]}`}. ` +
+      (throughWeek ? `Ranks through Week ${throughWeek}. Updated ${updated}.` : 'Ranks start after Week 1.')
+    : `The ${data.season} regular season is over. These are the final ranks. Matchups return when the next schedule is out.`;
 
   loadUnavailable();
   const param = new URLSearchParams(location.search).get('scoring');
@@ -825,11 +801,7 @@ async function init() {
   els.tabs.addEventListener('click', (e) => {
     const tab = e.target.closest('button');
     if (!tab) return;
-    if (tab.dataset.custom != null) openCustom();
-    else selectScoring(tab.dataset.scoring);
-  });
-  els.custom.addEventListener('click', (e) => {
-    if (e.target === els.custom || e.target.closest('.c-close')) els.custom.close();
+    selectScoring(tab.dataset.scoring);
   });
   els.hide.addEventListener('change', () => { saveUnavailable(); render(); });
   els.clear.addEventListener('click', () => {

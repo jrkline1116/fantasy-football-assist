@@ -73,7 +73,25 @@ export function buildSnapshot(data, now = Date.now()) {
 
   // Remaining schedule.
   const open = data.schedule.filter((g) => !isOver(g));
-  if (!open.length || !defRows.length) return null;
+  if (!defRows.length) return null;
+  if (!open.length) { // season over: final ranks, no matchups
+    const rows = [...defRows].sort((a, b) => defRank[a.t] - defRank[b.t] || teams[a.t].short.localeCompare(teams[b.t].short))
+      .map((r) => `<tr><td>${ordinal(defRank[r.t])}</td><th scope="row">${esc(teams[r.t].short)}</th><td>${fmt(r.total)}</td><td>${fmt(r.avg)}</td></tr>`).join('\n          ');
+    return `${START}
+  <section class="about glance" id="at-a-glance" aria-labelledby="glanceTitle">
+    <h2 id="glanceTitle">${data.season} fantasy defense final rankings</h2>
+    <p class="sub">ESPN default scoring, full regular season. Weekly matchups return when the next schedule is out.</p>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="All 32 defenses">
+      <table class="tbl glance-tbl">
+        <thead><tr><th>Rank</th><th>D/ST</th><th>Season pts</th><th>Per game</th></tr></thead>
+        <tbody>
+          ${rows}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  ${END}`;
+  }
   const weeks = [...new Set(open.map((g) => g.week))].sort((a, b) => a - b);
   const isMonday = (iso) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' })
     .format(new Date(iso)) === 'Mon';
@@ -155,7 +173,7 @@ export function buildSnapshot(data, now = Date.now()) {
     <p><b>Fewest D/ST points allowed per game:</b> ${toughest}.</p>
 
     <h3>All 32 defenses</h3>
-    <div class="tbl-wrap">
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="All 32 defenses">
       <table class="tbl glance-tbl">
         <thead><tr><th>Rank</th><th>D/ST</th><th>Season pts</th><th>Per game</th><th>Week ${planWeek}</th><th>Rest of season</th><th>Playoffs</th></tr></thead>
         <tbody>

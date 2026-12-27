@@ -47,6 +47,10 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
 
 `weather/` reads the schedule from `defense/data/defense.json` and loads forecasts live from the National Weather Service in the visitor's browser. No data job or key. Each season, check the `STADIUMS` list in `weather.js` for moves, and add international and other neutral-site games to `NEUTRAL`.
 
+## Problem alerts
+
+`.github/workflows/site-health.yml` checks the pages, the backend and the data jobs twice an hour. If a problem is still there two minutes later, it opens a GitHub issue that mentions John, which GitHub emails, and closes it when things work again. The backend part reads `public.server_health()` (migration 020 in `fantasy-injury-tracker`). GitHub turns scheduled workflows off after 60 days without a commit, so check the Actions tab in the offseason.
+
 ## Backend
 
 Injury Assist and League History share one Supabase project. The server code still lives in the `fantasy-injury-tracker` and `fantasy-league-history-assist` repos and is deployed from there. `league-history/lib/` holds copies of `flh-stats.js` and `flh-data.js` from that second repo, so change both together. Bump the version in `app/app.js` and `app/sw.js` on every Injury Assist release.
