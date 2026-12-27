@@ -108,15 +108,19 @@ async function main() {
   }
 
   const fromTab = tab ? leagueFromTab(tab) : null;
-  if (fromTab) return pickApp({ id: fromTab, name: `ESPN league ${fromTab}` }, s2, swid, null);
+  if (fromTab) return pickApp({ id: fromTab, name: `ESPN league ${fromTab}` }, s2, swid, () => chooseLeague(s2, swid, fromTab));
+  await chooseLeague(s2, swid, null);
+}
 
+// Lists the ESPN leagues to pick from. fromTab is the league open in the current tab, if there is one.
+async function chooseLeague(s2, swid, fromTab) {
   show(el("p", { textContent: "Finding your ESPN football leagues…" }));
   let leagues = [];
   try { leagues = await listLeagues(swid); } catch { /* fall through to the manual hint */ }
 
   if (!leagues.length) {
     return show(
-      el("p", { textContent: "Open your league on ESPN, then click this icon again." }),
+      el("p", { textContent: fromTab ? "ESPN didn't send your league list. Open the other league on ESPN, then click this icon again." : "Open your league on ESPN, then click this icon again." }),
       el("p", { className: "sub", textContent: "The address should contain leagueId= followed by numbers." }),
       el("button", { textContent: "Open ESPN Fantasy", onclick: () => openTab(ESPN) })
     );

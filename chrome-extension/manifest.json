@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Fantasy Assist: ESPN Connect",
   "short_name": "ESPN Connect",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Link your ESPN fantasy football league to Fantasy Football Assist in one click.",
   "homepage_url": "https://fantasyfootballassist.com/",
   "action": {
