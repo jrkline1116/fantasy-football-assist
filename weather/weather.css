@@ -42,3 +42,6 @@ th,td{padding:8px 8px 8px 0;text-align:left;border-top:1px solid var(--line);whi
 
 /* hold the space until games load, so the page does not jump */
 #games:has(.loading){min-height:100vh}#weeks:empty{min-width:200px;min-height:48px}
+
+/* stadium list */
+.how h3{font-size:19px;margin:18px 0 2px}.how .stads{list-style:none;padding:0;margin:6px 0;columns:2 300px;column-gap:28px}.how .stads li{break-inside:avoid;margin:0;padding:5px 0;font-size:14.5px;color:var(--muted)}.stads b{color:var(--ink);font-weight:600}

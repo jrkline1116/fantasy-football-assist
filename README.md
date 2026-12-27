@@ -6,7 +6,7 @@ One site for all six tools: fantasyfootballassist.com. Plain files, no build ste
 |---|---|---|
 | `index.html` | Home page | Done |
 | `defense/` | Defense Assist | Moved |
-| `handcuffs/` | Handcuff Assist | Moved |
+| `handcuffs/` | Handcuff Assist. `scripts/build_snapshot.py` writes the plain-text table into the page | Moved |
 | `weather/` | Weather Assist | New |
 | `guides/` | All guides in one place | All moved |
 | `about.html`, `contact.html`, `privacy.html` | One of each | Done |
