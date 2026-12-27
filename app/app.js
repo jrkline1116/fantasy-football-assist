@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.1"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.2"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -75,12 +75,13 @@ setInterval(() => { if (document.visibilityState === "visible" && S.loaded && !u
 function renderSignIn(msg) {
   $("nav").hidden = true; $("tabs").innerHTML = "";
   const y = S.pendingYahoo;
-  $("view").innerHTML = `${S.pendingLink ? `<div class="panel note" style="margin-top:8px"><b>Sign in to link your league.</b> Your leagues are saved to a free account, so every tool on this site can use them.</div>` : ""}${y ? `<div class="panel note" style="margin-top:8px">${y.err ? `Yahoo sign-in didn't finish: ${esc(y.err)}` : "<b>Yahoo is connected.</b>"} Close this window to go back to the app${y.err ? " and try again" : ", where your Yahoo leagues are ready to link"}.</div>` : ""}<div class="panel setting" id="signin" style="margin-top:8px">
+  $("view").innerHTML = `${S.pendingLink ? `<div class="panel note" style="margin-top:8px"><b>Sign in to link your league.</b> Your leagues are saved to a free account, so every tool on this site can use them.</div>` : ""}${S.pendingEspn && !S.pendingEspn.bad ? `<div class="panel note" id="espnWaiting" style="margin-top:8px"><b>Your ESPN league is ready to link.</b> Sign in or create a free account to finish. Keep this tab open and type in the code we email you.</div>` : ""}${y ? `<div class="panel note" style="margin-top:8px">${y.err ? `Yahoo sign-in didn't finish: ${esc(y.err)}` : "<b>Yahoo is connected.</b>"} Close this window to go back to the app${y.err ? " and try again" : ", where your Yahoo leagues are ready to link"}.</div>` : ""}<div class="panel setting" id="signin" style="margin-top:8px">
     <h2>Sign in or create your account</h2><p class="sub">Free. We'll email you a 6-digit code. No password needed.</p>
     <label class="f" for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(localStorage.getItem("fit-email") || "")}">
     <div class="actions"><button class="btn" data-act="sendLink">Email me a code</button></div>
     <div id="authMsg" class="${msg ? "err" : "hint"}">${esc(msg || "")}</div></div>`;
   updateAds();
+  $("espnWaiting")?.scrollIntoView({ block: "start" });
 }
 let resendTimer = null;
 async function sendLink(email) {
