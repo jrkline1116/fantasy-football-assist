@@ -148,7 +148,7 @@ function renderAuto(err) {
   if (!S.acct) return;
   if (!S.linked) { box.innerHTML = '<a href="../app/#link">Link a league</a> and targets can be set for you.'; return; }
   const c = S.cfg, row = (k, on, label) => `<label class="check"><input type="checkbox" data-cfg="${k}" ${on ? 'checked' : ''}> ${label}</label>`;
-  box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When a matchup comes down to the last players, a target appears here with your league's own scoring. ESPN and Sleeper leagues.</p>${row('both', c.both !== false, 'Include matchups where both teams have players left (4 or fewer in all)')}${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points (when only one team has players left)")}` : '')
+  box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When a matchup comes down to the last players, a target appears here right after a game ends, with your league's own scoring. ESPN and Sleeper leagues.</p>${row('both', c.both !== false, 'Include matchups where each team has 1 or 2 players left')}${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points (when only one team has players left)")}` : '')
     + (err ? '<p class="err" role="alert">That didn\'t save. Try again.</p>' : '');
 }
 $('autoBox').onchange = async (e) => {
