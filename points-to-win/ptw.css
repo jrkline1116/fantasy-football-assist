@@ -46,3 +46,13 @@ dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);border
 #found button > small { white-space: nowrap; }
 #findNote:empty { display: none; }
 #byGame summary { display: flex; align-items: center; min-height: 44px; color: var(--focus); font-weight: 600; cursor: pointer; }
+
+/* both sides */
+.duel{display:flex;gap:28px}
+.duel>span{display:flex;flex-direction:column}
+.duel small{font-size:13px}
+.card .who{margin:12px 0 0;font-weight:600;font-size:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check[hidden]{display:none}
+.score.duel span{color:var(--ink)}
+.duel small{color:var(--muted)}
