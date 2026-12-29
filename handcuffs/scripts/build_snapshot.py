@@ -11,12 +11,12 @@ TIER = {'every': 'Every down', 'split': 'Split', 'committee': 'Committee'}
 week = D['through_week'] - 1 if 0 < len(D['partial_week']) < 28 else D['through_week']
 
 EVERY = D['rules']['every_down']
-hot = lambda p: p['share'] < EVERY and (p.get('l4') or 0) >= EVERY     # every-down on his last 4 games, not the season
-work = lambda p: p['l4'] if hot(p) else p['share']
+span = lambda p: 0 if p['share'] >= EVERY else 4 if (p.get('l4') or 0) >= EVERY else 2 if (p.get('l2') or 0) >= EVERY else 0   # every-down lately, not on the season
+work = lambda p: p[f'l{span(p)}'] if span(p) else p['share']
 def cell(p):
     if not p: return '<td>–</td>'
     st = f" ({esc(p['status']['label'].lower())})" if p.get('status') else ''
-    return f"<td>{esc(p['name'])}, {p['share']:.0f}%{f" ({p['l4']:.0f}% last 4 games)" if hot(p) else ''}{st}</td>"
+    return f"<td>{esc(p['name'])}, {p['share']:.0f}%{f" ({p['l2']:.0f}% last 2 games)" if p.get('l2') is not None else ''}{st}</td>"
 rows, owned = [], []
 for t in D['teams']:
     by = {p['id']: p for p in t['backs']}
@@ -26,7 +26,7 @@ for t in D['teams']:
     rows.append(f"<tr><th scope=\"row\">{esc(t['name'])}</th><td>{TIER[t['tier']]}</td>{cell(lead)}{cell(nxt)}</tr>")
     if t['starter'] and t['handcuff']: owned.append((by[t['starter']], by[t['handcuff']], t))
 owned.sort(key=lambda x: -work(x[0]))
-items = ''.join(f"<li><b>{esc(h['name'])}</b> behind {esc(s['name'])} ({esc(t['name'])}), who has {work(s):.0f}% of the work{' over his last 4 games' if hot(s) else ''} and averages {s['ppg']['half']:.1f} half-PPR points a game.</li>" for s, h, t in owned[:8])
+items = ''.join(f"<li><b>{esc(h['name'])}</b> behind {esc(s['name'])} ({esc(t['name'])}), who has {work(s):.0f}% of the work{f' over the last {span(s)} games' if span(s) else ''} and averages {s['ppg']['half']:.1f} half-PPR points a game.</li>" for s, h, t in owned[:8])
 n = {k: sum(t['tier'] == k for t in D['teams']) for k in TIER}
 out = f'''<!-- SNAPSHOT:START -->
   <section class="about glance" id="at-a-glance" aria-labelledby="glanceTitle">

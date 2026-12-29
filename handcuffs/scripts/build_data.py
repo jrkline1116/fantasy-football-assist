@@ -28,10 +28,11 @@ else:
     STATS, INJ, ROSTER = paths
     OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'backfields.js')
 
-ED_CUT = 69.0        # every-down: share >= this, season OR last 4
+ED_CUT = 69.0        # every-down: share >= this over the season, last 4 or last 2...
+ED_HOLD = 60.0       # ...and still at least this over the last 2
 COMMITTEE_3RD = 15.0 # committee: 3rd back >= this share...
 COMMITTEE_TOP = 50.0 # ...and no back >= this share
-TREND_PTS = 5.0
+TREND_PTS = 10.0     # season share vs last 2 games
 MIN_GAMES = 2
 
 TEAMS = {
@@ -99,7 +100,7 @@ def status_for(name):
 players = {}
 for team, weeks_rows in rb.items():
     weeks = sorted(team_weeks[team])
-    l4 = set(weeks[-4:])
+    l4, l2 = set(weeks[-4:]), set(weeks[-2:])
     team_opp = {w: sum(num(r, 'carries') + num(r, 'targets') for r in weeks_rows[w]) for w in weeks}
     team_car = {w: sum(num(r, 'carries') for r in weeks_rows[w]) for w in weeks}
     team_tgt = {w: sum(num(r, 'targets') for r in weeks_rows[w]) for w in weeks}
@@ -118,6 +119,8 @@ for team, weeks_rows in rb.items():
                          ('ppr', num(r, 'fantasy_points_ppr'))):
                 p[k] += v
             p['t_opp'] += team_opp[w]; p['t_car'] += team_car[w]; p['t_tgt'] += team_tgt[w]
+            if w in l2:
+                p['l2g'] += 1; p['l2opp'] += c + t; p['l2t_opp'] += team_opp[w]
             if w in l4:
                 p['l4g'] += 1; p['l4opp'] += c + t; p['l4t_opp'] += team_opp[w]
 
@@ -131,6 +134,8 @@ for (pid, team), p in players.items():
              share=pct(p['car'] + p['tgt'], p['t_opp']),
              l4=pct(p['l4opp'], p['l4t_opp']) if p['l4g'] >= 1 else None,
              l4g=int(p['l4g']),
+             l2g=int(p['l2g']),
+             l2=pct(p['l2opp'], p['l2t_opp']) if p['l2g'] >= 1 else None,
              car_sh=pct(p['car'], p['t_car']), tgt_sh=pct(p['tgt'], p['t_tgt']),
              opp=int(p['car'] + p['tgt']), car=int(p['car']), tgt=int(p['tgt']), rec=int(p['rec']),
              rushyd=int(p['rushyd']), recyd=int(p['recyd']),
@@ -140,7 +145,7 @@ for (pid, team), p in players.items():
              pts={'ppr': round(p['ppr'], 1), 'half': round(half, 1), 'std': round(p['std'], 1)},
              ppg={'ppr': round(p['ppr'] / g, 1), 'half': round(half / g, 1), 'std': round(p['std'] / g, 1)},
              status=status_for(p['name']))
-    d['trend'] = round(d['l4'] - d['share'], 1) if d['l4'] is not None and d['l4g'] >= 2 and g >= 3 else None
+    d['trend'] = round(d['l2'] - d['share'], 1) if d['l2'] is not None and g >= 3 else None
     plist.append(d)
 
 # RB ranks by points per game (min 3 games), per format
@@ -151,11 +156,12 @@ for fmt in ('ppr', 'half', 'std'):
 for p in plist:
     p.setdefault('rank', {})
 
-# Depth charts follow recent work, so a back who just joined or just took over isn't buried under season totals.
-# A back who hasn't played in the team's last 4 games goes to the bottom, unless he's hurt; then his season share holds his place.
+# Depth charts follow the team's last 2 games, because one or two games are enough to show a new arrival or a role change.
+# A back who touched the ball in neither goes to the bottom, unless he's hurt; then his earlier share holds his place.
 def current(p):
-    if p['l4'] is not None: return p['l4']
-    return p['share'] if p['status'] else p['share'] / 100
+    if p['l2'] is not None: return p['l2']
+    if p['status']: return p['l4'] if p['l4'] is not None else p['share']
+    return (p['l4'] or 0) / 100 + p['share'] / 10000
 
 teams = []
 for team in sorted(rb):
@@ -167,7 +173,7 @@ for team in sorted(rb):
     out = [p for p in every if is_out(p) and p['share'] >= 10][:3]
     top = backs[:3]
     q = [p for p in backs if p['g'] >= MIN_GAMES]
-    ed = [p for p in q if p['share'] >= ED_CUT or (p['l4'] or 0) >= ED_CUT]
+    ed = [p for p in q if max(p['share'], p['l4'] or 0, p['l2'] if p['l2g'] == 2 else 0) >= ED_CUT and (p['l2'] is None or p['l2'] >= ED_HOLD)]
     shares = sorted((p['share'] for p in q), reverse=True)
     if ed:
         tier = 'every'
@@ -181,7 +187,7 @@ for team in sorted(rb):
         starter = max(ed, key=current)
         healthy = [p for p in backs if p is not starter]
         if healthy:
-            handcuff = next((p for p in healthy if p['l4'] is not None), healthy[0])   # someone who's playing now
+            handcuff = next((p for p in healthy if p['l2'] is not None), healthy[0])   # someone who's playing now
             top = [starter, handcuff] + [p for p in top if p is not starter and p is not handcuff][:1]
     if starter:
         top = [starter] + [p for p in top if p is not starter]
@@ -194,13 +200,13 @@ for team in sorted(rb):
 
 payload = json.dumps(dict(season=int(season), through_week=last_week,
                partial_week=sorted(t for t, w in team_weeks.items() if last_week in w),
-               rules=dict(every_down=ED_CUT, committee_third=COMMITTEE_3RD, committee_top=COMMITTEE_TOP, trend=TREND_PTS),
+               rules=dict(every_down=ED_CUT, hold=ED_HOLD, committee_third=COMMITTEE_3RD, committee_top=COMMITTEE_TOP, trend=TREND_PTS),
                teams=teams), separators=(',', ':'))
 with open(OUT, 'w') as fh:
     fh.write(f'window.FHA_DATA = {payload};\n' if OUT.endswith('.js') else payload)
 
 for t in teams:
     print(t['abbr'], t['tier'].upper(), ' | '.join(
-        f"{p['name']} {p['share']}/{p['l4']} {p['ppg']['half']} r{p['rank'].get('half','-')}"
+        f"{p['name']} {p['share']}/{p['l4']}/{p['l2']} {p['ppg']['half']} r{p['rank'].get('half','-')}"
         f"{' [HC]' if p['role']=='handcuff' else ''}{' ['+p['status']['code']+']' if p['status'] else ''}" for p in t['backs'])
           + (f"  || OUT: {', '.join(p['name'] for p in t['out'])}" if t['out'] else ''))
