@@ -136,7 +136,7 @@
       const g = m.gm, side = (lab, x, cls) => (x ? card(lab, f1(x.my), `${esc(name(x.k))} vs ${esc(name(x.op))}, ${gwk(x.g)}`, cls) : ""), mar = (lab, x) => (x ? card(lab, f2(x.ws - x.ls), `${esc(name(x.win))} ${f1(x.ws)}–${f1(x.ls)} ${esc(name(x.lose))}, ${gwk(x.g)}`) : "");
       const S = [
         ["awards", "Awards", "", `<div class="cards awards">${m.awards.map((a) => `<div class="card award"><div class="ic" aria-hidden="true">${a.icon}</div><div><div class="k">${esc(a.title)}</div><div class="who">${who(a.k)}</div><div class="d">${esc(a.text)}</div></div></div>`).join("")}</div>`],
-        ["power", "Final power rankings", `Who was really the best, whatever the bracket said. The score is 40% record if you played everyone every week, 25% average points, 20% actual wins and 15% form over the last 4 regular-season weeks.`, power(m)],
+        ["power", m.complete ? "Final power rankings" : "Power rankings so far", `Who was really the best, whatever the bracket said. The score is 40% record if you played everyone every week, 25% average points, 20% actual wins and 15% form over the last 4 regular-season weeks.`, power(m)],
         ["points", "Points", "Average per week, playoffs included. Consolation games don't count. The mark on each bar is the average.", points(m)],
         ["games", "Games to remember", "", `<div class="cards">${side("Highest score", g.high, "gold")}${side("Lowest score", g.low)}${mar("Biggest blowout", g.blowout)}${mar("Closest game", g.closest)}${side("Best score in a loss", g.bestLoss)}${side("Lowest score in a win", g.worstWin)}</div>`],
         ["race", m.complete ? "How the season unfolded" : "The race so far", "", race(m, o.race || m.list[0].k)],
