@@ -4,10 +4,10 @@ on:
   schedule:
     # Times are UTC; Arizona is UTC-7. GitHub often starts scheduled runs late,
     # so each update morning tries three times. A run with nothing new commits nothing.
-    # Tuesday: full stats after Monday Night Football. Friday: final injury reports.
-    - cron: '17 12 * * 2,5'   # 5:17am Arizona
-    - cron: '17 14 * * 2,5'   # 7:17am
-    - cron: '17 16 * * 2,5'   # 9:17am
+    # Monday: Sunday's games. Tuesday: full stats after Monday Night Football. Friday: final injury reports.
+    - cron: '17 12 * * 1,2,5'   # 5:17am Arizona
+    - cron: '17 14 * * 1,2,5'   # 7:17am
+    - cron: '17 16 * * 1,2,5'   # 9:17am
   workflow_dispatch:        # adds a "Run workflow" button on the Actions tab
 
 # Both data jobs push to this repo, so they take turns.
@@ -28,11 +28,12 @@ jobs:
           python-version: '3.12'
       - run: python3 handcuffs/scripts/build_data.py
       - run: python3 handcuffs/scripts/build_snapshot.py
+      - run: python3 handcuffs/scripts/build_box.py
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
-          git add handcuffs/data/backfields.js handcuffs/index.html
+          git add handcuffs/data handcuffs/index.html
           if git diff --cached --quiet; then
             echo "No changes."
           else

@@ -58,7 +58,10 @@ for r in rows:
 
 # ---- availability: IR/PUP from weekly rosters, game status + practice from injury reports
 hist = defaultdict(dict)   # name -> week -> (status, abbr)
+team_now = {}              # player id -> (week, team) from his latest roster
 for r in csv.DictReader(open(ROSTER)):
+    if r['gsis_id'] and int(r['week']) >= team_now.get(r['gsis_id'], (0,))[0]:
+        team_now[r['gsis_id']] = (int(r['week']), r['team'])
     if r['position'] == 'RB':
         hist[r['full_name']][int(r['week'])] = (r['status'], r['status_description_abbr'])
 ir_now = {}
@@ -148,9 +151,16 @@ for fmt in ('ppr', 'half', 'std'):
 for p in plist:
     p.setdefault('rank', {})
 
+# Depth charts follow recent work, so a back who just joined or just took over isn't buried under season totals.
+# A back who hasn't played in the team's last 4 games goes to the bottom, unless he's hurt; then his season share holds his place.
+def current(p):
+    if p['l4'] is not None: return p['l4']
+    return p['share'] if p['status'] else p['share'] / 100
+
 teams = []
 for team in sorted(rb):
-    every = sorted([p for p in plist if p['team'] == team], key=lambda p: -p['opp'])
+    here = [p for p in plist if p['team'] == team and team_now.get(p['id'], (0, team))[1] == team]   # not backs who left
+    every = sorted(here, key=lambda p: (-current(p), -p['opp']))
     # Backs on IR/PUP can't play, so they come off the depth chart and the next backs move up.
     is_out = lambda p: bool(p['status'] and p['status']['code'] in ('IR', 'PUP'))
     backs = [p for p in every if not is_out(p)]
@@ -168,12 +178,11 @@ for team in sorted(rb):
     starter = None
     handcuff = None
     if ed:
-        starter = max(ed, key=lambda p: p['share'])
+        starter = max(ed, key=current)
         healthy = [p for p in backs if p is not starter]
         if healthy:
-            handcuff = healthy[0]
-            if handcuff not in top:
-                top = [p for p in top if p is starter] + [handcuff] + [p for p in top if p not in (starter, handcuff)][:1]
+            handcuff = next((p for p in healthy if p['l4'] is not None), healthy[0])   # someone who's playing now
+            top = [starter, handcuff] + [p for p in top if p is not starter and p is not handcuff][:1]
     if starter:
         top = [starter] + [p for p in top if p is not starter]
     for p in every:

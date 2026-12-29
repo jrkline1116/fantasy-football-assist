@@ -20,7 +20,7 @@ def cell(p):
 rows, owned = [], []
 for t in D['teams']:
     by = {p['id']: p for p in t['backs']}
-    backs = sorted(t['backs'], key=lambda p: -p['share'])
+    backs = t['backs']   # already in order of current work
     lead = by.get(t['starter']) or (backs[0] if backs else None)
     nxt = by.get(t['handcuff']) or next((p for p in backs if p is not lead), None)
     rows.append(f"<tr><th scope=\"row\">{esc(t['name'])}</th><td>{TIER[t['tier']]}</td>{cell(lead)}{cell(nxt)}</tr>")

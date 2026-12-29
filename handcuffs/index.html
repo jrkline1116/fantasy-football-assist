@@ -195,6 +195,18 @@ h1 { margin: 0; font: 700 clamp(30px, 4.5vw, 42px)/1 var(--display); letter-spac
 .full th.narrow, .full td.narrow { padding-left: 6px; padding-right: 6px; }
 .full th.left, .full td.left { text-align: left; }
 
+/* box scores */
+.box-pick { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 14px; }
+.box-pick label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+.box-pick select { font: inherit; font-size: 15px; padding: 7px 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 6px; max-width: calc(100vw - 32px); }
+.box-game + .box-game { margin-top: 26px; }
+.box-game h2 { margin: 0 0 10px; font: 700 24px/1.1 var(--display); }
+.box-game h2 small { font: 400 14px/1 var(--body); color: var(--muted); margin-left: 8px; }
+.box-game .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 372px), 1fr)); }
+.box-table .num small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.box-table .line { display: block; color: var(--muted); font-size: 12.5px; }
+.box-link { font: inherit; font-weight: 600; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--focus); cursor: pointer; justify-self: start; }
+
 /* detail dialog */
 dialog.detail { border: 1px solid var(--line-strong); border-radius: 10px; padding: 0; width: min(560px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); }
 dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
@@ -311,6 +323,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
       <div class="tabs" aria-label="View" id="viewTabs">
         <button type="button" data-view="teams" aria-pressed="true" id="view-teams">By team</button>
         <button type="button" data-view="table" aria-pressed="false" id="view-table">All RBs</button>
+        <button type="button" data-view="box" aria-pressed="false" id="view-box">Box scores</button>
       </div>
     </div>
     <div class="group">
@@ -334,6 +347,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
         <li><b>Every Down:</b> a back at 69% or more, either for the season or over the last 4 games.</li>
         <li><b>Committee:</b> three backs at 15% or more, with nobody at 50%.</li>
         <li><b>Split:</b> everything else, usually a lead back plus a real second option.</li>
+        <li>Backs are listed by their share of the work over the team's last 4 games, so a new arrival moves up as soon as he's getting the ball. Backs who have changed teams come off their old team.</li>
         <li>Backs on IR or PUP come off the depth chart, so the next backs move up and the tier is based on who can actually play. They're listed under <b>Out</b> on the team card.</li>
       </ul>
       <p>The tier measures workload, not production. The RB1 and RB2 badges answer whether he's worth starting.</p>
@@ -347,13 +361,13 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
 
   <!-- SNAPSHOT:START -->
   <section class="about glance" id="at-a-glance" aria-labelledby="glanceTitle">
-    <h2 id="glanceTitle">Every NFL backfield through Week 15, 2026</h2>
-    <p>15 teams have an every-down back, 17 split the work between two and none use a committee. The percentage is each back's share of his team's running back carries plus targets in games he played, so a team's numbers can add up to more than 100%.</p>
+    <h2 id="glanceTitle">Every NFL backfield through Week 16, 2026</h2>
+    <p>14 teams have an every-down back, 17 split the work between two and 1 use a committee. The percentage is each back's share of his team's running back carries plus targets in games he played, so a team's numbers can add up to more than 100%.</p>
     <h3>Handcuffs with the biggest job waiting</h3>
-    <ol><li><b>Nicholas Singleton</b> behind Tony Pollard (Tennessee Titans), who has 84% of the work and averages 14.5 half-PPR points a game.</li><li><b>Sione Vaki</b> behind Jahmyr Gibbs (Detroit Lions), who has 84% of the work and averages 27.2 half-PPR points a game.</li><li><b>Emmett Johnson</b> behind Kenneth Walker III (Kansas City Chiefs), who has 83% of the work and averages 21.3 half-PPR points a game.</li><li><b>Ty Johnson</b> behind James Cook (Buffalo Bills), who has 81% of the work and averages 17.8 half-PPR points a game.</li><li><b>Jonathon Brooks</b> behind Chuba Hubbard (Carolina Panthers), who has 79% of the work and averages 22.0 half-PPR points a game.</li><li><b>Seth McGowan</b> behind Jonathan Taylor (Indianapolis Colts), who has 79% of the work and averages 15.5 half-PPR points a game.</li><li><b>Keaton Mitchell</b> behind Omarion Hampton (Los Angeles Chargers), who has 79% of the work over his last 4 games and averages 9.5 half-PPR points a game.</li><li><b>Corey Kiner</b> behind Rhamondre Stevenson (New England Patriots), who has 77% of the work over his last 4 games and averages 12.5 half-PPR points a game.</li></ol>
+    <ol><li><b>Nicholas Singleton</b> behind Tony Pollard (Tennessee Titans), who has 85% of the work and averages 14.7 half-PPR points a game.</li><li><b>Isiah Pacheco</b> behind Jahmyr Gibbs (Detroit Lions), who has 83% of the work and averages 26.9 half-PPR points a game.</li><li><b>Emmett Johnson</b> behind Kenneth Walker III (Kansas City Chiefs), who has 82% of the work and averages 20.8 half-PPR points a game.</li><li><b>Keaton Mitchell</b> behind Omarion Hampton (Los Angeles Chargers), who has 82% of the work over his last 4 games and averages 9.5 half-PPR points a game.</li><li><b>Ty Johnson</b> behind James Cook (Buffalo Bills), who has 80% of the work and averages 17.4 half-PPR points a game.</li><li><b>Jonathon Brooks</b> behind Chuba Hubbard (Carolina Panthers), who has 80% of the work and averages 21.6 half-PPR points a game.</li><li><b>Seth McGowan</b> behind Jonathan Taylor (Indianapolis Colts), who has 78% of the work and averages 15.3 half-PPR points a game.</li><li><b>Chris Brooks</b> behind Josh Jacobs (Green Bay Packers), who has 78% of the work over his last 4 games and averages 12.2 half-PPR points a game.</li></ol>
     <p>How often does the backup really take over? <a href="../guides/when-the-starter-sits.html">We checked ten seasons of games</a>.</p>
     <div class="glance-scroll" tabindex="0" role="region" aria-label="Every backfield"><table><thead><tr><th scope="col">Team</th><th scope="col">Type</th><th scope="col">Lead back</th><th scope="col">Next in line</th></tr></thead>
-    <tbody><tr><th scope="row">Arizona Cardinals</th><td>Split</td><td>Jeremiyah Love, 56% (limited in practice)</td><td>Tyler Allgeier, 54%</td></tr><tr><th scope="row">Atlanta Falcons</th><td>Every down</td><td>Bijan Robinson, 76% (did not practice)</td><td>Brian Robinson, 30%</td></tr><tr><th scope="row">Baltimore Ravens</th><td>Every down</td><td>Derrick Henry, 70%</td><td>Justice Hill, 29%</td></tr><tr><th scope="row">Buffalo Bills</th><td>Every down</td><td>James Cook, 81%</td><td>Ty Johnson, 13%</td></tr><tr><th scope="row">Carolina Panthers</th><td>Every down</td><td>Chuba Hubbard, 79%</td><td>Jonathon Brooks, 25%</td></tr><tr><th scope="row">Chicago Bears</th><td>Split</td><td>D&#x27;Andre Swift, 60%</td><td>Kyle Monangai, 45%</td></tr><tr><th scope="row">Cincinnati Bengals</th><td>Split</td><td>Chase Brown, 66% (questionable)</td><td>Samaje Perine, 30%</td></tr><tr><th scope="row">Cleveland Browns</th><td>Split</td><td>Quinshon Judkins, 68%</td><td>Dylan Sampson, 39%</td></tr><tr><th scope="row">Dallas Cowboys</th><td>Every down</td><td>Javonte Williams, 77%</td><td>Hunter Luepke, 5%</td></tr><tr><th scope="row">Denver Broncos</th><td>Split</td><td>Jonah Coleman, 66%</td><td>J.K. Dobbins, 41%</td></tr><tr><th scope="row">Detroit Lions</th><td>Every down</td><td>Jahmyr Gibbs, 84%</td><td>Sione Vaki, 18%</td></tr><tr><th scope="row">Green Bay Packers</th><td>Every down</td><td>Josh Jacobs, 65% (73% last 4 games) (limited in practice)</td><td>MarShawn Lloyd, 35%</td></tr><tr><th scope="row">Houston Texans</th><td>Split</td><td>Woody Marks, 57%</td><td>Jawhar Jordan, 38%</td></tr><tr><th scope="row">Indianapolis Colts</th><td>Every down</td><td>Jonathan Taylor, 79%</td><td>Seth McGowan, 21%</td></tr><tr><th scope="row">Jacksonville Jaguars</th><td>Split</td><td>Bhayshul Tuten, 63% (limited in practice)</td><td>Ameer Abdullah, 25%</td></tr><tr><th scope="row">Kansas City Chiefs</th><td>Every down</td><td>Kenneth Walker III, 83%</td><td>Emmett Johnson, 32%</td></tr><tr><th scope="row">Los Angeles Rams</th><td>Every down</td><td>Blake Corum, 47% (71% last 4 games)</td><td>Kyren Williams, 49%</td></tr><tr><th scope="row">Los Angeles Chargers</th><td>Every down</td><td>Omarion Hampton, 59% (79% last 4 games)</td><td>Keaton Mitchell, 24%</td></tr><tr><th scope="row">Las Vegas Raiders</th><td>Split</td><td>Ashton Jeanty, 66%</td><td>Mike Washington Jr., 31%</td></tr><tr><th scope="row">Miami Dolphins</th><td>Split</td><td>Ollie Gordon II, 68% (limited in practice)</td><td>Kaytron Allen, 25%</td></tr><tr><th scope="row">Minnesota Vikings</th><td>Split</td><td>Aaron Jones, 58%</td><td>Jordan Mason, 52%</td></tr><tr><th scope="row">New England Patriots</th><td>Every down</td><td>Rhamondre Stevenson, 59% (77% last 4 games) (limited in practice)</td><td>Corey Kiner, 24%</td></tr><tr><th scope="row">New Orleans Saints</th><td>Split</td><td>Travis Etienne, 54%</td><td>Kendre Miller, 39%</td></tr><tr><th scope="row">New York Giants</th><td>Split</td><td>Cam Skattebo, 65%</td><td>Devin Singletary, 31%</td></tr><tr><th scope="row">New York Jets</th><td>Split</td><td>Breece Hall, 58%</td><td>Braelon Allen, 56%</td></tr><tr><th scope="row">Philadelphia Eagles</th><td>Split</td><td>Dameon Pierce, 66%</td><td>Tank Bigsby, 32%</td></tr><tr><th scope="row">Pittsburgh Steelers</th><td>Split</td><td>Jaylen Warren, 65%</td><td>Rico Dowdle, 37%</td></tr><tr><th scope="row">Seattle Seahawks</th><td>Split</td><td>Zach Charbonnet, 59% (out)</td><td>Emanuel Wilson, 49%</td></tr><tr><th scope="row">San Francisco 49ers</th><td>Every down</td><td>Christian McCaffrey, 66% (72% last 4 games)</td><td>Kaelon Black, 30%</td></tr><tr><th scope="row">Tampa Bay Buccaneers</th><td>Every down</td><td>Bucky Irving, 71% (did not practice)</td><td>Sean Tucker, 23%</td></tr><tr><th scope="row">Tennessee Titans</th><td>Every down</td><td>Tony Pollard, 84%</td><td>Nicholas Singleton, 7%</td></tr><tr><th scope="row">Washington Commanders</th><td>Split</td><td>Jacory Croskey-Merritt, 57%</td><td>Rachaad White, 35%</td></tr></tbody></table></div>
+    <tbody><tr><th scope="row">Arizona Cardinals</th><td>Split</td><td>Tyler Allgeier, 53%</td><td>Jeremiyah Love, 56%</td></tr><tr><th scope="row">Atlanta Falcons</th><td>Every down</td><td>Bijan Robinson, 76% (out)</td><td>Brian Robinson, 33%</td></tr><tr><th scope="row">Baltimore Ravens</th><td>Split</td><td>Derrick Henry, 68%</td><td>Justice Hill, 31%</td></tr><tr><th scope="row">Buffalo Bills</th><td>Every down</td><td>James Cook, 80%</td><td>Ty Johnson, 13%</td></tr><tr><th scope="row">Carolina Panthers</th><td>Every down</td><td>Chuba Hubbard, 80%</td><td>Jonathon Brooks, 23%</td></tr><tr><th scope="row">Chicago Bears</th><td>Split</td><td>D&#x27;Andre Swift, 60%</td><td>Kyle Monangai, 45%</td></tr><tr><th scope="row">Cincinnati Bengals</th><td>Split</td><td>Chase Brown, 66% (questionable)</td><td>Samaje Perine, 34%</td></tr><tr><th scope="row">Cleveland Browns</th><td>Split</td><td>Quinshon Judkins, 66%</td><td>Dylan Sampson, 40%</td></tr><tr><th scope="row">Dallas Cowboys</th><td>Every down</td><td>Javonte Williams, 76%</td><td>Tyler Goodson, 27% (questionable)</td></tr><tr><th scope="row">Denver Broncos</th><td>Split</td><td>Jonah Coleman, 64%</td><td>RJ Harvey, 35%</td></tr><tr><th scope="row">Detroit Lions</th><td>Every down</td><td>Jahmyr Gibbs, 83%</td><td>Isiah Pacheco, 59% (questionable)</td></tr><tr><th scope="row">Green Bay Packers</th><td>Every down</td><td>Josh Jacobs, 69% (78% last 4 games) (limited in practice)</td><td>Chris Brooks, 21%</td></tr><tr><th scope="row">Houston Texans</th><td>Split</td><td>Woody Marks, 57%</td><td>Emari Demercado, 32%</td></tr><tr><th scope="row">Indianapolis Colts</th><td>Every down</td><td>Jonathan Taylor, 78%</td><td>Seth McGowan, 22%</td></tr><tr><th scope="row">Jacksonville Jaguars</th><td>Split</td><td>Bhayshul Tuten, 61%</td><td>J.K. Dobbins, 36%</td></tr><tr><th scope="row">Kansas City Chiefs</th><td>Every down</td><td>Kenneth Walker III, 82%</td><td>Emmett Johnson, 31%</td></tr><tr><th scope="row">Los Angeles Rams</th><td>Every down</td><td>Blake Corum, 48% (69% last 4 games)</td><td>Kyren Williams, 48%</td></tr><tr><th scope="row">Los Angeles Chargers</th><td>Every down</td><td>Omarion Hampton, 60% (82% last 4 games)</td><td>Keaton Mitchell, 23%</td></tr><tr><th scope="row">Las Vegas Raiders</th><td>Split</td><td>Ashton Jeanty, 67%</td><td>Mike Washington Jr., 31%</td></tr><tr><th scope="row">Miami Dolphins</th><td>Split</td><td>Ollie Gordon II, 68%</td><td>Kaytron Allen, 25%</td></tr><tr><th scope="row">Minnesota Vikings</th><td>Split</td><td>Aaron Jones, 58%</td><td>Jordan Mason, 51%</td></tr><tr><th scope="row">New England Patriots</th><td>Every down</td><td>Rhamondre Stevenson, 58% (73% last 4 games) (questionable)</td><td>Corey Kiner, 25%</td></tr><tr><th scope="row">New Orleans Saints</th><td>Split</td><td>Travis Etienne, 53%</td><td>Audric Estime, 38%</td></tr><tr><th scope="row">New York Giants</th><td>Split</td><td>Cam Skattebo, 63%</td><td>Tyrone Tracy Jr., 23%</td></tr><tr><th scope="row">New York Jets</th><td>Split</td><td>Braelon Allen, 55%</td><td>Breece Hall, 57%</td></tr><tr><th scope="row">Philadelphia Eagles</th><td>Committee</td><td>AJ Dillon, 36%</td><td>Tank Bigsby, 32%</td></tr><tr><th scope="row">Pittsburgh Steelers</th><td>Split</td><td>Jaylen Warren, 64%</td><td>Rico Dowdle, 38%</td></tr><tr><th scope="row">Seattle Seahawks</th><td>Split</td><td>Zach Charbonnet, 59% (out)</td><td>Emanuel Wilson, 52%</td></tr><tr><th scope="row">San Francisco 49ers</th><td>Every down</td><td>Christian McCaffrey, 67% (72% last 4 games)</td><td>Kaelon Black, 30%</td></tr><tr><th scope="row">Tampa Bay Buccaneers</th><td>Every down</td><td>Bucky Irving, 71% (out)</td><td>Sean Tucker, 34%</td></tr><tr><th scope="row">Tennessee Titans</th><td>Every down</td><td>Tony Pollard, 85%</td><td>Nicholas Singleton, 7%</td></tr><tr><th scope="row">Washington Commanders</th><td>Split</td><td>Jacory Croskey-Merritt, 58%</td><td>Austin Ekeler, 29%</td></tr></tbody></table></div>
   </section>
   <!-- SNAPSHOT:END -->
 
@@ -366,7 +380,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
 
 <dialog class="detail" id="detail" aria-labelledby="dTitle"><div id="dBody"></div></dialog>
 
-<script src="data/backfields.js?v=2"></script>
+<script src="data/backfields.js?v=3"></script>
 <script>
 const DATA = window.FHA_DATA;
 const FMT_LABEL = { ppr: 'PPR', half: 'Half-PPR', std: 'Standard' };
@@ -379,7 +393,7 @@ const state = { fmt: 'half', view: 'teams', tier: 'all', sort: { key: 'rank', di
 try {
   const saved = JSON.parse(localStorage.getItem('fha-prefs') || '{}');
   if (saved.fmt in FMT_LABEL) state.fmt = saved.fmt;
-  if (saved.view === 'teams' || saved.view === 'table') state.view = saved.view;
+  if (['teams', 'table', 'box'].includes(saved.view)) state.view = saved.view;
 } catch (e) {}
 const save = () => { try { localStorage.setItem('fha-prefs', JSON.stringify({ fmt: state.fmt, view: state.view })); } catch (e) {} };
 
@@ -503,10 +517,71 @@ function renderTable() {
   return `<div class="full-wrap"><table class="full"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function render() {
-  document.getElementById('main').innerHTML = state.view === 'teams' ? renderTeams() : renderTable();
+/* ---------- box scores: one week at a time, loaded when asked for ---------- */
+const box = { weeks: null, week: null, game: '', who: 'rb', data: {} };
+const TEAM_NAME = Object.fromEntries(DATA.teams.map(t => [t.abbr, t.name]));
+const getJson = async (f) => { const r = await fetch(`data/box/${f}`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
+async function showBox(team) {
+  const main = document.getElementById('main');
+  if (!box.weeks) main.innerHTML = '<p class="empty">Loading box scores…</p>';
+  try {
+    if (!box.weeks) { box.weeks = (await getJson('index.json')).weeks; box.week ??= box.weeks.at(-1); }
+    const load = async (w) => box.data[w] ??= await getJson(`week-${w}.json`);
+    let wk = await load(box.week);
+    if (team) for (const w of [...box.weeks].reverse()) { // the last game this team played
+      const g = (await load(w)).games.find(x => x.a === team || x.h === team);
+      if (g) { box.week = w; box.game = g.a; wk = box.data[w]; break; }
+    }
+    if (state.view !== 'box') return;
+    if (box.game !== 'all' && !wk.games.some(g => g.a === box.game)) box.game = wk.games[0].a;
+    main.innerHTML = renderBox(wk);
+  } catch (e) { console.error(e); if (state.view === 'box') main.innerHTML = '<p class="empty">Box scores didn\'t load. Reload the page to try again.</p>'; }
+}
+function boxTeam(t, players) {
+  const rbOnly = box.who === 'rb';
+  const list = players.filter(p => !rbOnly || p.p === 'RB');
+  const sum = k => (rbOnly ? list : players).reduce((n, p) => n + p[k], 0), C = sum('c'), T = sum('t');
+  const part = (n, of) => of ? Math.round(100 * n / of) + '%' : '–';
+  const pts = p => state.fmt === 'half' ? (p.std + p.ppr) / 2 : p[state.fmt];
+  const line = p => [p.c && `${p.ry} rush yds`, p.t && `${p.r} rec, ${p.y} yds`, p.td && `${p.td} TD`].filter(Boolean).join(' · ') || 'No carries or targets';
+  const cell = (n, of) => `<td class="num"><b>${n}</b><small>${part(n, of)}</small></td>`;
+  const rows = list.map(p => `<tr><td><span class="pname">${esc(p.n)}</span>${rbOnly ? '' : ` <span class="na">${p.p}</span>`}<span class="line">${line(p)}</span></td>
+    <td class="num">${p.s == null ? '–' : p.s + '%'}</td>${cell(p.c, C)}${cell(p.t, T)}${rbOnly ? `<td><span class="usage">${part(p.c + p.t, C + T)}</span></td>` : ''}<td class="num">${f1(pts(p))}</td></tr>`).join('');
+  return `<article class="card"><div class="card-head"><span class="abbr">${t}</span><span class="tname">${esc(TEAM_NAME[t] ?? t)}</span></div>
+    <table class="rb-table box-table"><thead><tr><th>${rbOnly ? 'Back' : 'Player'}</th><th title="Share of the offense's snaps">Snaps</th><th>Car</th><th>Tgt</th>${rbOnly ? '<th title="Share of the RB carries + targets">Work</th>' : ''}<th>Pts</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6">No carries or targets</td></tr>'}</tbody></table></article>`;
+}
+function renderBox(wk) {
+  const score = g => g.as === '' ? `${g.a} at ${g.h}` : `${g.a} ${g.as} at ${g.h} ${g.hs}`;
+  const day = g => new Date(g.d + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const opt = (v, l, on) => `<option value="${v}"${on ? ' selected' : ''}>${l}</option>`;
+  const games = box.game === 'all' ? wk.games : wk.games.filter(g => g.a === box.game);
+  return `<div class="box-pick"><label>Week<select id="boxWeek">${[...box.weeks].reverse().map(w => opt(w, `Week ${w}`, w === box.week)).join('')}</select></label>
+    <label>Game<select id="boxGame">${wk.games.map(g => opt(g.a, score(g), g.a === box.game)).join('')}${opt('all', 'All games', box.game === 'all')}</select></label>
+    <label>Show<select id="boxWho">${opt('rb', 'Running backs', box.who === 'rb')}${opt('all', 'All players', box.who === 'all')}</select></label></div>
+    ${games.map(g => `<section class="box-game"><h2>${score(g)}<small>${day(g)}</small></h2><div class="cards">${boxTeam(g.a, g.pl[g.a])}${boxTeam(g.h, g.pl[g.h])}</div></section>`).join('')}
+    <p class="empty">${box.who === 'rb' ? 'Percentages under carries and targets are shares of the running backs\' total. Work is carries plus targets.' : 'Percentages under carries and targets are shares of the whole team\'s total.'}</p>`;
+}
+document.getElementById('main').addEventListener('change', e => {
+  const { id, value } = e.target;
+  if (id === 'boxWeek') { const team = box.game; box.week = Number(value); box.game = team === 'all' ? 'all' : ''; }
+  else if (id === 'boxGame') box.game = value;
+  else if (id === 'boxWho') box.who = value;
+  else return;
+  showBox().then(() => document.getElementById(id)?.focus());
+});
+function openBox(team) {
+  document.getElementById('detail').close();
+  state.view = 'box'; setPressed('viewTabs', 'aria-pressed', 'box'); save(); render(team);
+  document.querySelector('.bar').scrollIntoView();
+}
+
+function render(team) {
+  const isBox = state.view === 'box';
+  document.getElementById('tierTabs').parentElement.hidden = isBox;
+  if (isBox) showBox(team); else document.getElementById('main').innerHTML = state.view === 'teams' ? renderTeams() : renderTable();
   renderPanels();
-  document.getElementById('footNote').textContent = `Points use ${FMT_LABEL[state.fmt]} scoring. Usage counts carries plus targets in games each back played. Data from public NFL box scores via nflverse, updated Tuesday mornings.`;
+  document.getElementById('footNote').textContent = `Points use ${FMT_LABEL[state.fmt]} scoring. Usage counts carries plus targets in games each back played. Data from public NFL box scores via nflverse, updated Monday, Tuesday and Friday mornings.`;
 }
 
 function openDetail(id) {
@@ -520,6 +595,7 @@ function openDetail(id) {
       <button type="button" class="d-close" aria-label="Close" id="dClose">✕</button></div>
     <div class="d-body">
       ${p.status ? `<p class="d-note"><b>${esc(p.status.label)}</b>${p.status.injury ? ' · ' + esc(p.status.injury) : ''}</p>` : ''}
+      <button type="button" class="box-link" data-box="${p.team}">See the latest box score</button>
       ${p.missed ? `<p class="d-note">Missed ${p.missed} of ${p.tg} team games. Usage counts only the ${p.g} he played.</p>` : ''}
       <div class="stat-group"><h4>Workload</h4><dl class="stats">
         ${st('Usage, season', f1(p.share) + '%')}${st('Usage, last 4', p.l4 == null ? '–' : f1(p.l4) + '%')}${st('Trend', trend(p))}
@@ -535,7 +611,7 @@ function openDetail(id) {
   dlg.showModal();
   document.getElementById('dClose').onclick = () => dlg.close();
 }
-document.getElementById('detail').addEventListener('click', e => { if (e.target.id === 'detail') e.target.close(); });
+document.getElementById('detail').addEventListener('click', e => { if (e.target.dataset.box) openBox(e.target.dataset.box); if (e.target.id === 'detail') e.target.close(); });
 
 function setPressed(groupId, attr, val) {
   document.querySelectorAll(`#${groupId} button`).forEach(b => b.setAttribute(attr, String(b.dataset[groupId === 'fmtTabs' ? 'fmt' : groupId === 'viewTabs' ? 'view' : 'tier'] === val)));
@@ -556,7 +632,7 @@ main.addEventListener('keydown', e => {
 document.querySelector('.panels').addEventListener('click', e => {});
 
 const partial = DATA.partial_week.length && DATA.partial_week.length < 28 ? ` (Week ${DATA.through_week}: ${DATA.partial_week.join(', ')} so far)` : '';
-document.getElementById('sub').textContent = `${DATA.season} season · stats through Week ${DATA.partial_week.length < 28 ? DATA.through_week - 1 : DATA.through_week}${partial} · updated Tuesday mornings`;
+document.getElementById('sub').textContent = `${DATA.season} season · stats through Week ${DATA.partial_week.length < 28 ? DATA.through_week - 1 : DATA.through_week}${partial} · updated Monday, Tuesday and Friday mornings`;
 if (new Date() > new Date(DATA.season + 1, 0, 14)) document.getElementById('sub').textContent = `Final ${DATA.season} regular season numbers. New ones start after Week 1 of next season.`;
 setPressed('fmtTabs', 'aria-selected', state.fmt);
 setPressed('viewTabs', 'aria-pressed', state.view);
@@ -576,7 +652,7 @@ function rows(l) {
     if (!hit) return { name: p.name, team: p.team, text: 'No workload data yet' };
     const { p: me, t } = hit;
     if (t.handcuff === me.id) return { name: me.name, team: p.team, badge: true, text: `Backs up ${byId(t.starter).name}` };
-    const next = t.starter === me.id && t.handcuff ? byId(t.handcuff) : t.backs.filter((b) => b.id !== me.id).sort((a, b) => b.share - a.share)[0];
+    const next = t.starter === me.id && t.handcuff ? byId(t.handcuff) : t.backs.filter((b) => b.id !== me.id)[0];
     if (!next) return { name: me.name, team: p.team, text: 'No clear backup' };
     return { name: me.name, team: p.team, share: me.share, text: t.handcuff && t.starter === me.id ? 'Handcuff' : 'Shares the work with', next: next.name, own: owner.get(key(next)) ?? 'open' };
   }).sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
