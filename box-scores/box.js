@@ -64,7 +64,7 @@ function drawMatches(w, games) {
   const row = (t, g) => { const s = g.state === 'pre' ? '' : esc(t.score); return t.won ? `<b>${esc(t.short)}</b><b>${s}</b>` : `<span>${esc(t.short)}</span><span>${s}</span>`; };
   const card = (g) => { const inside = `${row(g.away, g)}${row(g.home, g)}<small>${status(g)}</small>`;
     return g.state === 'pre' ? `<div class="match pre">${inside}</div>` : `<a class="match" href="#${w}-${esc(g.away.abbr)}">${inside}</a>`; };
-  $('view').innerHTML = `<h2 class="step" tabindex="-1">${label(w)}: pick a matchup</h2>`
+  $('view').innerHTML = `<h2 class="step" tabindex="-1">${label(w)}: ${games.some((g) => g.state !== 'pre') ? 'pick a matchup' : 'not played yet'}</h2>`
     + (games.length ? `<div class="matches">${games.map(card).join('')}</div>` : '<p class="empty">No games are listed for this week yet.</p>');
 }
 
