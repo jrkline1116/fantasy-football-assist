@@ -207,6 +207,75 @@
       moves = { adds: got.filter((x) => x.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 8), trades };
     }
 
+    /* ---------- storylines: sweeps, near misses, revenge ---------- */
+    const story = [], sweeps = [];
+    {
+      const tell = (icon, title, k, text) => story.push({ icon, title, k, text });
+      const f = (n) => n.toFixed(1), times = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, W = (g) => (g.kind === "playoff" ? "in the playoffs" : `in week ${g.week}`);
+      const rc = (t) => `${t.row.w}-${t.row.l}${t.row.t ? "-" + t.row.t : ""}`;
+      // met twice or more in the regular season and one side won them all
+      const pair = {}; for (const g of reg) (pair[[g.a, g.b].sort().join("|")] ||= []).push(g);
+      for (const t of list) { t.swept = []; t.sweptBy = []; }
+      for (const gs of Object.values(pair)) {
+        if (gs.length < 2) continue;
+        const won = gs.map((g) => (g.as > g.bs ? g.a : g.bs > g.as ? g.b : null));
+        if (!won[0] || won.some((w) => w !== won[0])) continue;
+        const k = won[0], o = gs[0].a === k ? gs[0].b : gs[0].a;
+        const gm2 = gs.sort((a, b) => a.week - b.week).map((g) => ({ w: g.week, my: g.a === k ? g.as : g.bs, their: g.a === k ? g.bs : g.as }));
+        sweeps.push({ k, o, games: gm2, by: sum(gm2, (x) => x.my - x.their) }); T[k].swept.push(o); T[o].sweptBy.push(k);
+      }
+      sweeps.sort((a, b) => b.games.length - a.games.length || b.by - a.by);
+      const ties = (g, t) => { const o = list.filter((x) => x !== t && g(x) === g(t)); return o.length ? `. Tied with ${o.map((x) => `@${x.k}@`).join(", ")}` : ""; };
+      let t = maxBy(list, (x) => x.swept.length); if (t.swept.length > 1) tell("🧹", "Most sweeps", t.k, `Won every meeting against ${times(t.swept.length, "opponent")}${ties((x) => x.swept.length, t)}`);
+      t = maxBy(list, (x) => x.sweptBy.length); if (t.sweptBy.length > 1) tell("😵", "Swept the most", t.k, `Lost every meeting with ${times(t.sweptBy.length, "opponent")}${ties((x) => x.sweptBy.length, t)}`);
+
+      // who made the playoffs, once the regular season is over (a first-round bye counts)
+      const over = st.complete || po.length > 0, spots = src.playoffTeams;
+      if (over) {
+        for (const x of list) x.inPo = spots ? x.row.regRank <= spots : x.row.playoffs;
+        const out = list.filter((x) => !x.inPo), inn = list.filter((x) => x.inPo), byPts = [...list].sort((a, b) => b.row.pf - a.row.pf);
+        if (out.length && inn.length) {
+          const place = (x) => byPts.indexOf(x) + 1, o = (n) => n + (["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+          t = maxBy(out, (x) => x.row.pf); tell("😤", "Most points, no playoffs", t.k, `${f(t.row.pf)} regular-season points, ${place(t) === 1 ? "the most" : o(place(t)) + " most"} in the league, and stayed home at ${rc(t)}`);
+          t = minBy(inn, (x) => x.row.pf); tell("🎟️", "Fewest points, still got in", t.k, `Made the playoffs at ${rc(t)} with ${f(t.row.pf)} points, ${o(place(t))} in the league`);
+          const last = Math.min(...inn.map((x) => x.regW)), tie = maxBy(out.filter((x) => x.regW >= last), (x) => x.regW * 1e4 + x.row.pf);
+          if (tie) tell("📏", "Missed it by a tiebreaker", tie.k, `${rc(tie)}, as many wins as a team that got in`);
+          const wk4 = regWeeks[Math.min(3, regWeeks.length - 1)], early = Object.fromEntries(list.map((x) => [x.k, sum(reg.filter((g) => g.week <= wk4 && (g.a === x.k || g.b === x.k)), (g) => (g.as === g.bs ? 0.5 : (g.as > g.bs) === (g.a === x.k) ? 1 : 0))]));
+          if (regWeeks.length >= 10) {
+            t = minBy(inn, (x) => early[x.k]); if (early[t.k] <= 1) tell("🧗", "Best comeback", t.k, `Started ${early[t.k]}-${4 - early[t.k]} and still made the playoffs`);
+            t = maxBy(out, (x) => early[x.k]); if (early[t.k] >= 3) tell("🫣", "Biggest collapse", t.k, `Started ${early[t.k]}-${4 - early[t.k]} and missed the playoffs`);
+          }
+        }
+        if (st.complete) {
+          const top = list.find((x) => x.row.regRank === 1);
+          if (top && top.rank > 2) tell("👋", "Top seed, no title game", top.k, `Best regular season at ${rc(top)}, finished ${top.rank === 3 ? "3rd" : top.rank + "th"}`);
+          const c = T[st.champion]; if (c && c.row.regRank >= 4) tell("🪄", "Cinderella run", c.k, `Won it all as the No. ${c.row.regRank} seed`);
+        }
+        // lost to someone in the regular season, then knocked them out
+        for (const g of po) if (g.as !== g.bs) {
+          const w = g.as > g.bs ? g.a : g.b, l = w === g.a ? g.b : g.a;
+          const met = reg.filter((x) => (x.a === w && x.b === l) || (x.a === l && x.b === w));
+          if (met.length && met.every((x) => (x.as > x.bs ? x.a : x.b) === l)) tell("🔁", "Playoff revenge", w, `Lost ${met.length === 1 ? "the only meeting" : `all ${met.length} meetings`} in the regular season, then won when it counted, against @${l}@`);
+        }
+      }
+      // streaks inside this season, playoffs included
+      const runs = list.map((x) => { let w = 0, l = 0, bw = 0, bl = 0; for (const s of sides.filter((y) => y.k === x.k).sort((a, b) => a.g.week - b.g.week)) { if (s.my > s.their) { w++; l = 0; } else if (s.my < s.their) { l++; w = 0; } else w = l = 0; bw = Math.max(bw, w); bl = Math.max(bl, l); } return { k: x.k, bw, bl }; });
+      for (const r of runs) { T[r.k].winRun = r.bw; T[r.k].lossRun = r.bl; }
+      t = maxBy(runs, (x) => x.bw); if (t.bw > 2) tell("⚡", "Longest winning streak", t.k, `${t.bw} in a row`);
+      t = maxBy(runs, (x) => x.bl); if (t.bl > 2) tell("🥶", "Longest losing streak", t.k, `${t.bl} in a row`);
+      // right score, wrong opponent
+      let robbed = null, stole = null;
+      for (const w of regWeeks) {
+        const L = [...wk[w]].sort((a, b) => b.pts - a.pts); if (L.length < 6) continue;
+        const lost = L.findIndex((x) => x.pts < sc[w][opp[w][x.k]]), won = L.length - 1 - [...L].reverse().findIndex((x) => x.pts > sc[w][opp[w][x.k]]);
+        if (lost === 1 && (!robbed || L[1].pts > robbed.pts)) robbed = { ...L[1], w };
+        if (won >= L.length - 2 && (!stole || L[won].pts < stole.pts)) stole = { ...L[won], w };
+      }
+      if (robbed) tell("🚨", "Robbed", robbed.k, `Second-highest score of week ${robbed.w} (${f(robbed.pts)}), and lost to the highest`);
+      if (stole) tell("🥷", "Got away with one", stole.k, `Won week ${stole.w} with ${f(stole.pts)}, the second-lowest score in the league`);
+      if (st.complete && st.champion) { const beat = [...new Set(sides.filter((x) => x.op === st.champion && x.my > x.their).map((x) => x.k))]; if (beat.length && beat.length <= 3) for (const k of beat.slice(0, 3)) { const x = sides.find((y) => y.k === k && y.op === st.champion && y.my > y.their); tell("🗡️", "Beat the champ", k, `${f(x.my)}–${f(x.their)} ${W(x.g)}`); } }
+    }
+
     /* ---------- where this season landed in the league's record book ---------- */
     const book = [];
     if (stats.years.length > 1) {
@@ -253,7 +322,7 @@
     }
 
     return { year: st.year, complete: st.complete, N, T, list: [...list].sort((a, b) => a.rank - b.rank), regWeeks, standings, crowns, gm, final, regAvg,
-      power: [...list].sort((a, b) => a.powerRank - b.powerRank), proj, lineup, draft, moves, book, awards: A, hasDetail: !!D };
+      power: [...list].sort((a, b) => a.powerRank - b.powerRank), proj, lineup, draft, moves, book, story, sweeps, awards: A, hasDetail: !!D };
   }
 
   const api = { build, best, pickCurve, letter };

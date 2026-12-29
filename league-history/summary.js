@@ -23,8 +23,14 @@
         <p class="pod">${pod.map((x, i) => `${["🥈", "🥉"][i]} ${esc(name(x.k))}`).join(" &nbsp; ")}</p></div>`;
     }
 
+    // storyline text can name another manager as @key@
+    const plain = (s) => s.replace(/@(.+?)@/g, (_, k) => name(k));
+    const stories = (m) => `<div class="cards awards">${m.story.map((a) => `<div class="card award"><div class="ic" aria-hidden="true">${a.icon}</div><div><div class="k">${esc(a.title)}</div><div class="who">${who(a.k)}</div><div class="d">${esc(plain(a.text))}</div></div></div>`).join("")}</div>
+      ${m.sweeps.length ? `<h3>Season sweeps</h3><p class="sub">Met more than once in the regular season, and one side won every time.</p>
+      <div class="scroll"><table class="tight"><thead><tr><th class="l">Won them all</th><th class="l">Lost them all</th><th class="l">Scores</th></tr></thead><tbody>${m.sweeps.map((s) => `<tr><td class="l mgr">${who(s.k)}</td><td class="l">${who(s.o)}</td><td class="l num">${s.games.map((g) => `${f1(g.my)}–${f1(g.their)} <span class="muted">wk ${g.w}</span>`).join("<br>")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+
     // One person's season, in one card
-    function team(m, k) {
+    function team(m, k, sel) {
       const t = m.T[k]; if (!t) return "";
       const r = t.row, res = m.complete ? (t.rank === 1 ? "🏆 Champion" : `Finished ${ord(t.rank)} of ${m.N}`) : `${ord(t.rank)} of ${m.N} so far`;
       const swB = t.sw.reduce((a, x) => (x.w > a.w ? x : a)), swW = t.sw.reduce((a, x) => (x.w < a.w ? x : a));
@@ -38,13 +44,14 @@
         t.eff != null && ["Lineup score", `${Math.round(t.eff * 100)}%`, `${n0(t.left)} points left on the bench${t.couldWin ? `, which cost ${t.couldWin} win${t.couldWin === 1 ? "" : "s"}` : ""}`],
         t.bestWin && ["Best win", `${f1(t.bestWin.my)}–${f1(t.bestWin.their)}`, `Over ${esc(name(t.bestWin.op))}, ${gwk(t.bestWin.g)}`],
         t.worstLoss && ["Toughest loss", `${f1(t.worstLoss.my)}–${f1(t.worstLoss.their)}`, `To ${esc(name(t.worstLoss.op))}, ${gwk(t.worstLoss.g)}`],
+        (t.swept.length || t.sweptBy.length) && ["Head to head", t.swept.length ? `Swept ${t.swept.map((x) => esc(name(x))).join(", ")}` : `Swept by ${t.sweptBy.map((x) => esc(name(x))).join(", ")}`, t.swept.length && t.sweptBy.length ? `Swept by ${t.sweptBy.map((x) => esc(name(x))).join(", ")}` : "Every regular-season meeting"],
         ["With another schedule", `${half(swB.w)}-${half(swB.l)} to ${half(swW.w)}-${half(swW.l)}`, `Best with ${swB.k === k ? "their own" : `${esc(name(swB.k))}'s`}, worst with ${swW.k === k ? "their own" : `${esc(name(swW.k))}'s`}`],
       ].filter(Boolean);
-      const aw = m.awards.filter((a) => a.k === k);
-      return `<div class="recap"><div class="rtop"><div><span class="big">${esc(name(k))}</span><span class="tn">${esc(r.teamName)}</span></div><div class="res">${res}</div></div>
-        ${aw.length ? `<div class="badges">${aw.map((a) => `<span title="${esc(a.text)}">${a.icon} ${esc(a.title)}</span>`).join("")}</div>` : ""}
-        <div class="cards">${c.map(([a, b, d]) => card(a, b, d)).join("")}</div>
-        <div class="actions"><button class="btn small" data-act="sumShareTeam" data-k="${esc(k)}">Share ${esc(name(k))}'s season</button><button class="btn ghost small" data-act="roster" data-year="${m.year}" data-k="${esc(k)}">Roster, draft and moves</button></div></div>`;
+      const aw = [...m.awards, ...m.story].filter((a) => a.k === k), tip = (a) => plain(a.text);
+      return `<div class="recap${sel === k ? " sel" : ""}" id="r-${m.list.indexOf(t)}"><div class="rtop"><div><span class="big">${esc(name(k))}</span><span class="tn">${esc(r.teamName)}</span></div><div class="res">${res}</div></div>
+        ${aw.length ? `<div class="badges">${aw.map((a) => `<span title="${esc(tip(a))}">${a.icon} ${esc(a.title)}</span>`).join("")}</div>` : ""}
+        <dl>${c.map(([a, b, d]) => `<div><dt>${a}</dt><dd><b>${b}</b><span>${d}</span></dd></div>`).join("")}</dl>
+        <div class="actions"><button class="btn ghost small" data-act="sumShareTeam" data-k="${esc(k)}">Share this recap</button><button class="btn ghost small" data-act="roster" data-year="${m.year}" data-k="${esc(k)}">Roster, draft and moves</button></div></div>`;
     }
 
     // Standings place after every week. One line stands out; tap another to switch.
@@ -136,6 +143,7 @@
       const g = m.gm, side = (lab, x, cls) => (x ? card(lab, f1(x.my), `${esc(name(x.k))} vs ${esc(name(x.op))}, ${gwk(x.g)}`, cls) : ""), mar = (lab, x) => (x ? card(lab, f2(x.ws - x.ls), `${esc(name(x.win))} ${f1(x.ws)}–${f1(x.ls)} ${esc(name(x.lose))}, ${gwk(x.g)}`) : "");
       const S = [
         ["awards", "Awards", "", `<div class="cards awards">${m.awards.map((a) => `<div class="card award"><div class="ic" aria-hidden="true">${a.icon}</div><div><div class="k">${esc(a.title)}</div><div class="who">${who(a.k)}</div><div class="d">${esc(a.text)}</div></div></div>`).join("")}</div>`],
+        ["story", "Storylines", "", stories(m)],
         ["power", m.complete ? "Final power rankings" : "Power rankings so far", `Who was really the best, whatever the bracket said. The score is 40% record if you played everyone every week, 25% average points, 20% actual wins and 15% form over the last 4 regular-season weeks.`, power(m)],
         ["points", "Points", "Average per week, playoffs included. Consolation games don't count. The mark on each bar is the average.", points(m)],
         ["games", "Games to remember", "", `<div class="cards">${side("Highest score", g.high, "gold")}${side("Lowest score", g.low)}${mar("Biggest blowout", g.blowout)}${mar("Closest game", g.closest)}${side("Best score in a loss", g.bestLoss)}${side("Lowest score in a win", g.worstWin)}</div>`],
@@ -147,11 +155,11 @@
         m.moves && (m.moves.adds.length || m.moves.trades.length) && ["moves", "Pickups and trades", "Counting only points scored in the lineup after the move.", moves(m)],
         ["luck", "Luck and schedules", "Expected wins come from comparing each week's score with every other team's. The last two columns replay the season with someone else's schedule.", luck(m)],
         m.book.length && ["book", `Into the record book`, `Where ${m.year} landed on the league's all-time lists.`, `<div class="cards">${m.book.slice(0, 9).map((b) => card(`${b.place === 1 ? "All-time" : ord(b.place)} ${b.label}`, b.place === 1 ? "🏅 No. 1" : `No. ${b.place}`, bookTxt(b), b.place === 1 ? "gold" : "")).join("")}</div>`],
+        ["teams", "Every manager's season", "In order of finish.", `<div class="recaps">${m.list.map((t) => team(m, t.k, o.team)).join("")}</div>`],
       ].filter((s) => s && s[3]);
       return `${hero(m)}
         <div class="actions sact"><button class="btn" data-act="share">Share this summary 🔗</button></div>
         ${o.note || ""}
-        <section class="ssec" id="s-you"><h2>Find your season</h2><div class="chips" role="group" aria-label="Manager">${m.list.map((t) => `<button class="chip" aria-pressed="${o.team === t.k}" data-act="sumTeam" data-stay="1" data-k="${esc(t.k)}">${esc(name(t.k))}</button>`).join("")}</div>${o.team ? team(m, o.team) : ""}</section>
         <nav class="sjump" aria-label="On this page">${S.map(([id, t]) => `<button class="linkbtn" data-act="sumJump" data-id="${id}">${t}</button>`).join("")}</nav>
         ${S.map((s) => sec(...s)).join("")}`;
     };

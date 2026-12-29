@@ -315,9 +315,9 @@
     S.tab = "overview"; S.minSeasons = null; S.selMgr = null; S.openOpp = null; S.selYear = null; S.selWeek = null;
     S.dYear = null; S.mvYear = "all"; S.mvMgr = ""; S.mvAll = false; S.rYear = null; S.rMgr = ""; S.back = [];
     if (S.pendingTab && [...TABS, SUMMARY_TAB, ...MOVE_TABS].some(([k]) => k === S.pendingTab)) S.tab = S.pendingTab;
-    S.pendingTab = null; S.trAll = false; S.sYear = null; S.sTeam = null; S.sRace = null; sumMemo = null;
-    recompute(); if (S.pendingSum) applySum(S.pendingSum); S.pendingSum = null; render();
-    window.scrollTo(0, 0);
+    S.pendingTab = null; S.trAll = false; S.sYear = null; S.sTeam = null; S.sRace = null; S.sJump = null; sumMemo = null;
+    recompute(); if (S.pendingSum) applySum(S.pendingSum); S.pendingSum = null; const j = S.sJump; if (!j) window.scrollTo(0, 0);
+    render();
   }
   function recompute() {
     const ed = currentEdits(S.league.edits);
@@ -493,7 +493,7 @@
     }
     return [`${S.league.leagueName}: the ${m.year} season summary${m.complete ? "" : " (so far)"} is here.`, m.complete ? `🏆 Champion: ${name(m.list[0].k)}` : `🥇 On top: ${name(m.list[0].k)}`, `💪 No. 1 in the power rankings: ${name(m.power[0].k)}`,
       say("Points king", (n, a) => `🔥 Points king: ${n}`), say("Unluckiest", (n) => `🌧️ Unluckiest: ${n}`), say("Best draft", (n) => `📋 Best draft, looking back: ${n}`), say("Points left on the bench", (n) => `🪑 Most points left on the bench: ${n}`),
-      "", "Find your name for your own recap: draft grade, best pickup, luck and more. Opens on any phone, no login."].filter((x) => x != null).join("\n");
+      "", "Plus sweeps, luck, regraded drafts and a recap for every manager. Opens on any phone, no login."].filter((x) => x != null).join("\n");
   }
   function shareParts() {
     const sm = S.shareSum, url = sm ? summaryUrl(S.league, S.sYear, sm.k) : shareUrl(S.league);
@@ -702,6 +702,11 @@
     const v = { overview: vOverview, standings: vStandings, teams: vTeams, h2h: vH2H, records: vRecords, seasons: vSeasons, rosters: vRosters, drafts: vDrafts, moves: vMoves, summary: vSummary }[S.tab];
     $("main").innerHTML = backBar() + head() + v();
     setHash(S.league);
+    // a link to one manager (or a tapped name) lands on their recap; again once player details have loaded
+    if (S.tab === "summary" && S.sJump) {
+      document.querySelector(".recap.sel")?.scrollIntoView({ block: "start" });
+      if (!DET[`${S.league.slug}:${S.sYear}`]?.busy) S.sJump = null;
+    }
   }
 
   /* ----- Season Summary tab (numbers: lib/flh-summary.js, page: summary.js) ----- */
@@ -711,7 +716,7 @@
     const years = S.stats.years;
     S.sYear = years.includes(x.year) ? x.year : years[years.length - 1];
     const t = x.team ? S.league.seasons.find((s) => s.year === S.sYear)?.teams[x.team - 1] : null;
-    S.sTeam = t ? S.canon(t.key) : null; S.sRace = S.sTeam;
+    S.sTeam = t ? S.canon(t.key) : null; S.sRace = S.sJump = S.sTeam;
   }
   function summaryModel() {
     const e = DET[`${S.league.slug}:${S.sYear}`], src = S.league.seasons.find((s) => s.year === S.sYear);
@@ -731,7 +736,7 @@
       r ||= await api("detail", { slug, year, ...(savedCreds(slug) || {}) });
     } catch (e) { err = e.message; }
     DET[id] = { d: r?.detail || null, needLogin: !!r?.needLogin, err };
-    if (S.league?.slug === slug && S.tab === "summary" && S.sYear === year) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    if (S.league?.slug === slug && S.tab === "summary" && S.sYear === year) { const y = window.scrollY, j = S.sJump; render(); if (!j) window.scrollTo(0, y); }
   }
   function vSummary() {
     const years = S.stats.years;
@@ -1595,8 +1600,8 @@
         }
         case "share": return S.league.platform === "demo" ? toast("This is the demo league. Load your own to share it.") : shareDlg(S.tab === "summary" ? {} : null);
         case "sumShareTeam": return S.league.platform === "demo" ? toast("This is the demo league. Load your own to share it.") : shareDlg({ k: a.dataset.k });
-        case "sumYear": S.sYear = Number(a.dataset.y); S.sTeam = null; S.sRace = null; return render();
-        case "sumTeam": S.sTeam = a.dataset.k; S.sRace = a.dataset.k; { const y = window.scrollY; render(); if (a.dataset.stay) window.scrollTo(0, y); else $("s-you")?.scrollIntoView({ block: "start" }); } return;
+        case "sumYear": S.sYear = Number(a.dataset.y); S.sTeam = null; S.sRace = null; S.sJump = null; return render();
+        case "sumTeam": S.sTeam = S.sRace = S.sJump = a.dataset.k; return render();
         case "sumRace": { const y = window.scrollY, x = document.querySelector(".racebox")?.scrollLeft || 0; S.sRace = a.dataset.k; render(); window.scrollTo(0, y); const b = document.querySelector(".racebox"); if (b) b.scrollLeft = x; return; }
         case "sumJump": return $("s-" + a.dataset.id)?.scrollIntoView({ block: "start", behavior: "smooth" });
         case "gotoSummary": return go({ tab: "summary", sYear: Number(a.dataset.year), sTeam: null, sRace: null });
