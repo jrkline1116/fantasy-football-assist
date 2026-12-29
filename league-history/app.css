@@ -355,3 +355,63 @@ td.sm{width:34px;padding-left:0!important;padding-right:6px!important}
 .guidelinks{margin-top:26px}
 .guidelinks ul{columns:2 260px;padding-left:20px}
 .guidelinks li{margin:4px 0}
+
+/* season summary */
+.sumpromo{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1.5px solid var(--brand);border-radius:10px;padding:12px 14px;margin:14px 0}
+.sumpromo b{display:block;font:700 1.15rem/1.15 var(--cond)}
+.sumpromo span{color:var(--muted);font-size:.9rem}
+.sumpromo .btn{flex:none}
+.shero{background:var(--gold-bg);border:1px solid var(--gold);border-radius:12px;padding:20px 18px;text-align:center}
+.shero .yr{font-weight:700;color:var(--gold)}
+.shero .who{font:700 2.3rem/1.05 var(--cond);margin:4px 0 2px;overflow-wrap:anywhere}
+.shero .tn{color:var(--muted)}
+.shero p{margin:8px 0 0}
+.shero .pod{font-weight:600}
+.sact{justify-content:center;margin:12px 0}
+.ssec{scroll-margin-top:130px}
+.ssec h3{margin-top:18px}
+.ssec .sub{max-width:72ch}
+.sjump{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:.93rem}
+.card.award{display:flex;gap:12px;align-items:flex-start}
+.card.award .ic{font-size:1.6rem;line-height:1.1}
+.card .mlink{font:inherit;text-align:left}
+.recap{background:var(--surface);border:1.5px solid var(--brand);border-radius:12px;padding:16px}
+.recap .card{background:var(--surface2)}
+.recap .rtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px 14px;margin-bottom:10px}
+.recap .big{display:block;font:700 1.7rem/1.05 var(--cond)}
+.recap .tn{color:var(--muted);font-size:.9rem}
+.recap .res{font:700 1.2rem/1.2 var(--cond)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.badges span{border:1px solid var(--gold);background:var(--gold-bg);border-radius:999px;padding:3px 10px;font-size:.85rem;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:4px 18px}
+.slist{list-style:none;margin:0;padding:0}
+.slist li{padding:9px 0;border-top:1px solid var(--line);font-size:.95rem}
+.slist li:first-child{border-top:0}
+.slist .tn{display:block;color:var(--muted);font-size:.85rem;margin-top:1px}
+.slist .num{font-weight:600}
+.grade{display:inline-block;min-width:38px;text-align:center;font:700 1.15rem/1.45 var(--cond);border-radius:6px;border:1px solid var(--line);background:var(--surface2)}
+.grade.gA{background:var(--win-bg);border-color:var(--win)}
+.grade.gD,.grade.gF{background:var(--loss-bg);border-color:var(--loss)}
+td.heat{background:color-mix(in srgb,var(--brand) var(--h),transparent)}
+td.heat .tn{display:block;font-size:.76rem;color:var(--ink);opacity:.8}
+.rng{position:relative;display:block;width:150px;height:14px}
+.rng i{position:absolute;top:4px;height:6px;border-radius:3px;background:var(--brand);opacity:.4}
+.rng b{position:absolute;top:0;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--brand);box-shadow:0 0 0 2px var(--surface)}
+.race{display:block;width:100%;min-width:620px;height:auto;padding:8px}
+.race text{font:600 13px var(--body);fill:var(--muted)}
+.race text.ax{font-weight:500;font-size:12px}
+.race .ln{cursor:pointer}
+.race polyline{fill:none;stroke:var(--muted);stroke-opacity:.35;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.race polyline.hit{stroke:transparent;stroke-width:16;pointer-events:stroke}
+.race .ln:hover polyline:not(.hit){stroke-opacity:.9}
+.race .on polyline:not(.hit){stroke:var(--brand);stroke-opacity:1;stroke-width:3}
+.race .on circle{fill:var(--brand);stroke:var(--surface);stroke-width:2}
+.race .on text{fill:var(--ink);font-weight:700}
+@media print{.sjump,.sact,.sumpromo,.recap .actions{display:none!important}}
+.ssec h2:first-child{margin-top:30px}
+@media (max-width:560px){
+  .cards.awards{grid-template-columns:1fr}
+  .cards.awards .card{padding:11px 12px}
+  table.tight th,table.tight td{padding-left:7px;padding-right:7px}
+  table.tight th{white-space:normal}
+}

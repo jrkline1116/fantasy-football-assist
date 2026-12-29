@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your league's season summary | Fantasy Football Assist</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Champion, awards, final power rankings, the draft regraded, lineup decisions and a recap for every manager.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fantasy Football Assist">
+<meta property="og:url" content="https://fantasyfootballassist.com/league-history/season/">
+<meta property="og:title" content="Your league's season summary">
+<meta property="og:description" content="Champion, awards, final power rankings, the draft regraded, and a recap for every manager. No login needed.">
+<meta property="og:image" content="https://fantasyfootballassist.com/league-history/season/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Your league's season summary">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+// #code/2026 or #code/2026/3 (one manager) -> the summary inside League History
+(function () {
+  var m = location.hash.slice(1).match(/^([A-Za-z0-9]{4,16})(?:\/(\d{4}))?(?:\/(\d{1,2}))?$/);
+  location.replace("../" + (m ? "#" + m[1] + "/summary/" + (m[2] || "") + (m[3] ? "/" + m[3] : "") : ""));
+})();
+</script>
+</head>
+<body><p><a href="../">Open League History</a></p></body>
+</html>
