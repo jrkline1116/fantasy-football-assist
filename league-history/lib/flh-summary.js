@@ -225,7 +225,7 @@
         sweeps.push({ k, o, games: gm2, by: sum(gm2, (x) => x.my - x.their) }); T[k].swept.push(o); T[o].sweptBy.push(k);
       }
       sweeps.sort((a, b) => b.games.length - a.games.length || b.by - a.by);
-      const ties = (g, t) => { const o = list.filter((x) => x !== t && g(x) === g(t)); return o.length ? `. Tied with ${o.map((x) => `@${x.k}@`).join(", ")}` : ""; };
+      const ties = (g, t) => { const o = list.filter((x) => x !== t && g(x) === g(t)); return o.length > 2 ? `. Tied with ${o.length} others` : o.length ? `. Tied with ${o.map((x) => `@${x.k}@`).join(" and ")}` : ""; };
       let t = maxBy(list, (x) => x.swept.length); if (t.swept.length > 1) tell("🧹", "Most sweeps", t.k, `Won every meeting against ${times(t.swept.length, "opponent")}${ties((x) => x.swept.length, t)}`);
       t = maxBy(list, (x) => x.sweptBy.length); if (t.sweptBy.length > 1) tell("😵", "Swept the most", t.k, `Lost every meeting with ${times(t.sweptBy.length, "opponent")}${ties((x) => x.sweptBy.length, t)}`);
 
@@ -255,7 +255,7 @@
         for (const g of po) if (g.as !== g.bs) {
           const w = g.as > g.bs ? g.a : g.b, l = w === g.a ? g.b : g.a;
           const met = reg.filter((x) => (x.a === w && x.b === l) || (x.a === l && x.b === w));
-          if (met.length && met.every((x) => (x.as > x.bs ? x.a : x.b) === l)) tell("🔁", "Playoff revenge", w, `Lost ${met.length === 1 ? "the only meeting" : `all ${met.length} meetings`} in the regular season, then won when it counted, against @${l}@`);
+          if (met.length && met.every((x) => (x.as > x.bs ? x.a : x.b) === l)) tell("🔁", "Playoff revenge", w, `Lost ${met.length === 1 ? "the only meeting" : met.length === 2 ? "both meetings" : `all ${met.length} meetings`} in the regular season, then won when it counted, against @${l}@`);
         }
       }
       // streaks inside this season, playoffs included
