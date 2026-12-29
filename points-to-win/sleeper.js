@@ -1,7 +1,7 @@
 // The server uses a copy of this file (supabase/functions/_shared/ptw-sleeper.js), so change both together.
 // Points to Win: Sleeper's live player stats, used next to ESPN's box score because they usually update sooner.
 // No network code in here. Team defenses are not covered: they stay on ESPN.
-import { evaluate, points, sum } from "./engine.js?v=3";
+import { evaluate, points, sum } from "./engine.js?v=4";
 
 const n = (v) => Number(v) || 0;
 const round = (x) => Math.round((x + Number.EPSILON) * 100) / 100;

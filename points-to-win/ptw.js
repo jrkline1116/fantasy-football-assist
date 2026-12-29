@@ -2,8 +2,8 @@
 // live box scores straight from ESPN. For people who are signed in, it also reads Sleeper's stats, the way the alerts do;
 // targets are also saved to the server, which sends alerts with the page closed.
 import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=3';
-import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=3';
-import { evaluateBoth, fromSleeper } from './sleeper.js?v=2';
+import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=4';
+import { evaluateBoth, fromSleeper } from './sleeper.js?v=3';
 import { loadPlayers, findPlayers } from './search.js?v=1';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
@@ -148,12 +148,12 @@ function renderAuto(err) {
   if (!S.acct) return;
   if (!S.linked) { box.innerHTML = '<a href="../app/#link">Link a league</a> and targets can be set for you.'; return; }
   const c = S.cfg, row = (k, on, label) => `<label class="check"><input type="checkbox" data-cfg="${k}" ${on ? 'checked' : ''}> ${label}</label>`;
-  box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When a matchup comes down to the last players, a target appears here right after a game ends, with your league's own scoring. ESPN and Sleeper leagues.</p>${row('both', c.both !== false, 'Include matchups where each team has 1 or 2 players left')}${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points (when only one team has players left)")}` : '')
+  box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When a matchup comes down to the last players, a target appears here right after a game ends, with your league's own scoring. ESPN and Sleeper leagues.</p>${row('both', c.both !== false, 'Include matchups where each team has 1 or 2 players left')}${c.both !== false ? whenSelect('autoWhen', c.when) : ''}${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points (when only one team has players left)")}` : '')
     + (err ? '<p class="err" role="alert">That didn\'t save. Try again.</p>' : '');
 }
 $('autoBox').onchange = async (e) => {
-  const k = e.target.dataset.cfg; if (!k) return;
-  try { await saveCfg({ [k]: e.target.checked }); renderAuto(); pollAuto(); } catch (x) { console.error(x); renderAuto(true); }
+  const when = e.target.id === 'autoWhen', k = when ? 'when' : e.target.dataset.cfg; if (!k) return;
+  try { await saveCfg({ [k]: when ? e.target.value : e.target.checked }); renderAuto(); pollAuto(); } catch (x) { console.error(x); renderAuto(true); }
 };
 // The server updates these once a minute.
 async function pollAuto() {
@@ -194,6 +194,8 @@ function alertsFailed() { $('pushNote').innerHTML = "Alerts didn't turn on. Relo
 
 /* ---------- cards ---------- */
 
+const WHEN = [['late', 'Halftime, 4th quarter and final'], ['all', 'Every lead change'], ['final', 'Final only']];
+const whenSelect = (id, val) => `<label class="f" for="${id}">Alerts when both teams have players left</label><select id="${id}">${WHEN.map(([v, l]) => `<option value="${v}" ${v === (val ?? 'late') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 const outscore = (need) => need > 0 ? `Your side has to outscore theirs by more than ${fmt(need)}` : need < 0 ? `They have to outscore your side by more than ${fmt(-need)}` : 'Even. Whichever side outscores the other wins.';
 function statusLine(t, ev) {
   const theirs = t.side === 'theirs', gap = fmt(Math.abs(ev.left));
@@ -292,6 +294,7 @@ function drawForm() {
     ${seg('passTd', d.rules.passTd, [[4, '4 points'], [6, '6 points']], 'Passing touchdown')}
     ${seg('int', d.rules.int, [[-2, '−2'], [-1, '−1']], 'Interception thrown')}
     <div id="dstRules">${seg('dst', d.rules.dst ?? 'espn', [['espn', 'ESPN'], ['yahoo', 'Yahoo or Sleeper']], 'Team defense scoring')}<p class="hint">Points can go down as a defense gives up points and yards.</p></div>
+    <div id="whenRow">${whenSelect('oWhen', d.opts.when)}</div>
     <label class="check" id="closeRow"><input type="checkbox" id="oClose" ${d.opts.close ? 'checked' : ''}> Tell me when it's within 3 points</label>
     <label class="check"><input type="checkbox" id="oTie" ${d.opts.tie !== false ? 'checked' : ''}> Tell me when it's tied</label>
     <p class="err" id="err" role="alert"></p>
@@ -300,8 +303,8 @@ function drawForm() {
 }
 function hints() {
   const theirs = S.draft.side === 'theirs', both = S.draft.side === 'both';
-  $('oneSide').hidden = both; $('twoSides').hidden = !both; $('adding').hidden = !both; $('closeRow').hidden = both;
-  $('sideHint').textContent = both ? 'You both have players left. Get told each time the lead changes.' : theirs ? "You're done and ahead. Get told if their last players pass you." : "They're done and ahead. Get told when your last players pass them.";
+  $('oneSide').hidden = both; $('twoSides').hidden = !both; $('adding').hidden = !both; $('closeRow').hidden = both; $('whenRow').hidden = !both;
+  $('sideHint').textContent = both ? 'You both have players left. The score follows both.' : theirs ? "You're done and ahead. Get told if their last players pass you." : "They're done and ahead. Get told when your last players pass them.";
   $('needHint').textContent = `Without these players, ${theirs ? 'you lead 102 to 88' : 'you trail 102 to 88'}? Enter 14. If they've already started, count the points they have now too.`;
 }
 function picked() {
@@ -356,7 +359,7 @@ function keepTyped() { // redraws must not lose what was typed
   d.side = document.querySelector('input[name=side]:checked').value;
   d.need = $('need').value.trim(); d.base = { mine: $('baseMine').value.trim(), theirs: $('baseTheirs').value.trim() }; d.name = $('tname').value.trim();
   d.rules = { rec: val('rec'), passTd: val('passTd'), int: val('int'), dst: document.querySelector('input[name=dst]:checked').value };
-  d.opts = { close: $('oClose').checked, closeAt: 3, tie: $('oTie').checked };
+  d.opts = { close: $('oClose').checked, closeAt: 3, tie: $('oTie').checked, when: $('oWhen').value };
 }
 function submit() {
   keepTyped();
