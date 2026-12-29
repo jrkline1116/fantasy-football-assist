@@ -9,9 +9,9 @@
   <link rel="manifest" href="../manifest.json">
   <meta name="theme-color" content="#15202b">
   <meta name="apple-mobile-web-app-title" content="Football Assist">
-<title>NFL Box Scores: Carries, Targets and Snap Share by Game</title>
+<title>NFL Box Scores by Week: Full Player Stats for Every Game</title>
 <link rel="canonical" href="https://fantasyfootballassist.com/box-scores/">
-<meta name="description" content="Every NFL game this season, player by player: carries, targets, snap share and fantasy points. Pick a week and a game to see how each team split the work.">
+<meta name="description" content="Pick a week and a matchup to see the full NFL box score: passing, rushing, receiving, targets, defense, returns and kicking, plus running back snap share.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -70,14 +70,34 @@ body { background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--body)
 h1 { margin: 0; font: 700 clamp(30px, 4.5vw, 42px)/1 var(--display); letter-spacing: .01em; text-wrap: balance; }
 .tagline { margin: 8px auto 0; font-size: 17px; font-weight: 500; max-width: 60ch; text-wrap: balance; }
 .sub { margin: 6px 0 0; min-height: 20px; color: var(--muted); font-size: 14px; }
-.pick { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 18px; }
-.pick label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
-.pick select { font: inherit; font-size: 16px; min-height: 44px; padding: 7px 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 6px; max-width: calc(100vw - 32px); }
-#games:empty { min-height: 60vh; }
-.game + .game { margin-top: 28px; }
-.game h2 { margin: 0 0 10px; font: 700 24px/1.1 var(--display); }
-.game h2 small { font: 400 14px/1 var(--body); color: var(--muted); margin-left: 8px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 372px), 1fr)); gap: 12px; align-items: start; }
+.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--focus); font-weight: 600; text-decoration: none; }
+.step { margin: 0 0 10px; font: 700 24px/1.1 var(--display); }
+.weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 0 0 26px; }
+.weeks a, .match { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; text-decoration: none; }
+.weeks a { display: grid; place-content: center; text-align: center; min-height: 52px; padding: 6px; font-weight: 600; line-height: 1.2; }
+.weeks a small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.weeks a[aria-current] { background: var(--head); color: var(--head-ink); border-color: var(--head); } .weeks a[aria-current] small { color: inherit; }
+a.match:hover, .weeks a:not([aria-current]):hover { border-color: var(--focus); }
+#view { min-height: 60vh; }
+.matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.match { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 11px 14px; font-size: 17px; }
+.match small { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.match b, .line b { font-weight: 700; } .match.pre { border-style: dashed; border-color: var(--line-strong); background: none; }
+.live { color: var(--bad); font-weight: 700; }
+.line { max-width: 640px; margin: 0 auto 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.line caption { padding: 10px 14px 8px; font-weight: 600; }
+.line td { font-size: 17px; } .line td:last-child { font-weight: 700; font-size: 22px; } .line td small { display: block; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
+.scroll { overflow-x: auto; position: relative; }
+.stat h3 { font-size: 20px; } .stat p { margin: 0; padding: 10px 14px 14px; border-top: 1px solid var(--line); color: var(--muted); }
+.stat th, .stat td { padding: 7px 6px; white-space: nowrap; }
+.stat th:first-child, .stat td:first-child { position: sticky; left: 0; background: var(--surface); padding-left: 14px; }
+.stat td:first-child { font-weight: 600; } .stat td:first-child span { color: var(--muted); font-weight: 400; font-size: 13px; }
+.stat th[colspan] { text-align: center; border-left: 1px solid var(--line); }
+.stat tr.sum td { font-weight: 700; background: var(--bg); }
+.again { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
+@media (max-width: 799px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .stat th, .stat td { padding-inline: 5px; font-size: 14px; } .stat th { font-size: 11px; letter-spacing: 0; } .stat td:first-child { white-space: normal; min-width: 104px; } }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .card h3 { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 10px 14px 8px; font: 700 22px/1 var(--display); }
 .card h3 span { font: 400 14px/1 var(--body); color: var(--muted); }
@@ -97,8 +117,8 @@ td .name { font-weight: 600; } td .pos { color: var(--muted); font-size: 13px; }
 <link rel="stylesheet" href="../site.css?v=2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fantasy Football Assist">
-<meta property="og:title" content="NFL Box Scores: Carries, Targets and Snap Share by Game">
-<meta property="og:description" content="Every NFL game this season, player by player: carries, targets, snap share and fantasy points. Pick a week and a game to see how each team split the work.">
+<meta property="og:title" content="NFL Box Scores by Week: Full Player Stats for Every Game">
+<meta property="og:description" content="Pick a week and a matchup to see the full NFL box score: passing, rushing, receiving, targets, defense, returns and kicking, plus running back snap share.">
 <meta property="og:url" content="https://fantasyfootballassist.com/box-scores/">
 <meta property="og:image" content="https://fantasyfootballassist.com/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -106,92 +126,34 @@ td .name { font-weight: 600; } td .pos { color: var(--muted); font-size: 13px; }
 <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
-<header class="ffa-head"><a class="ffa-logo" href="../"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="../app/">Injury</a><a href="../defense/">Defense</a><a href="../handcuffs/">Handcuff</a><a href="../box-scores/" aria-current="page">Box Scores</a><a href="../weather/">Weather</a><a href="../points-to-win/">Points to Win</a><a href="../league-history/">League History</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a></nav></header>
+<header class="ffa-head"><a class="ffa-logo" href="../"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="../app/">Injury</a><a href="../defense/">Defense</a><a href="../handcuffs/">Handcuff</a><a href="../points-to-win/">Points to Win</a><a href="../league-history/">League History</a><a href="../weather/">Weather</a><a href="../box-scores/" aria-current="page">Box Scores</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a></nav></header>
 <div class="wrap">
   <header class="top">
     <h1>Box Scores</h1>
-    <p class="tagline">Who got the carries and targets in every game, and how each team split the work.</p>
+    <p class="tagline">Pick a week, then a matchup, to see everyone's stats.</p>
     <p class="sub" id="sub"></p>
   </header>
   <main>
-    <div class="pick">
-      <label>Week<select id="week"></select></label>
-      <label>Game<select id="game"></select></label>
-      <label>Show<select id="who"><option value="rb">Running backs</option><option value="all">All players</option></select></label>
-      <label>Scoring<select id="fmt"><option value="ppr">PPR</option><option value="half">Half-PPR</option><option value="std">Standard</option></select></label>
-    </div>
-    <div id="games" aria-live="polite"></div>
+    <h2 class="step" id="weekHead">Pick a week</h2>
+    <nav class="weeks" id="weeks" aria-labelledby="weekHead"></nav>
+    <div id="view" aria-busy="false"></div>
+    <noscript><p>This page needs JavaScript to load box scores.</p></noscript>
   </main>
   <section class="about">
     <h2>How to read it</h2>
     <ul>
-      <li><b>Snaps:</b> the share of the offense's plays he was on the field for.</li>
-      <li><b>Car and Tgt:</b> carries and targets. The percentage under each is his share. With Running backs showing, that's his share of the running backs' total. With All players, it's his share of the whole team's.</li>
+      <li><b>TGTS:</b> targets, the passes thrown his way.</li>
+      <li><b>TFL, PD and QB HTS:</b> tackles for loss, passes defended and quarterback hits.</li>
+      <li><b>Snaps:</b> the share of the offense's plays a running back was on the field for.</li>
       <li><b>Work:</b> his share of the running backs' carries plus targets.</li>
     </ul>
-    <p>To see who's next in line for all 32 teams, open <a href="../handcuffs/">Handcuff Assist</a>. Stats come from public NFL box scores through nflverse and update Monday, Tuesday and Friday mornings.</p>
+    <p>Scores and stats come from ESPN, and a game in progress updates about every 30 seconds while it's open. Running back snaps come from nflverse and are added Monday, Tuesday and Friday mornings. To see who's next in line for all 32 teams, open <a href="../handcuffs/">Handcuff Assist</a>.</p>
   </section>
 </div>
 <footer class="ffa-foot">
     <nav aria-label="Footer"><a href="../">Home</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a><a href="../about.html">About</a><a href="../contact.html">Contact</a><a href="../privacy.html">Privacy policy</a><a href="../terms.html">Terms</a><a href="https://buymeacoffee.com/jrkline1116" target="_blank" rel="noopener">Buy me a coffee</a></nav>
     <p>Not affiliated with the NFL, ESPN, Yahoo or Sleeper.</p>
   </footer>
-<script type="module">
-const TEAM = {ARI: 'Arizona Cardinals', ATL: 'Atlanta Falcons', BAL: 'Baltimore Ravens', BUF: 'Buffalo Bills', CAR: 'Carolina Panthers', CHI: 'Chicago Bears', CIN: 'Cincinnati Bengals', CLE: 'Cleveland Browns', DAL: 'Dallas Cowboys', DEN: 'Denver Broncos', DET: 'Detroit Lions', GB: 'Green Bay Packers', HOU: 'Houston Texans', IND: 'Indianapolis Colts', JAX: 'Jacksonville Jaguars', KC: 'Kansas City Chiefs', LA: 'Los Angeles Rams', LAC: 'Los Angeles Chargers', LV: 'Las Vegas Raiders', MIA: 'Miami Dolphins', MIN: 'Minnesota Vikings', NE: 'New England Patriots', NO: 'New Orleans Saints', NYG: 'New York Giants', NYJ: 'New York Jets', PHI: 'Philadelphia Eagles', PIT: 'Pittsburgh Steelers', SEA: 'Seattle Seahawks', SF: 'San Francisco 49ers', TB: 'Tampa Bay Buccaneers', TEN: 'Tennessee Titans', WAS: 'Washington Commanders'};
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const S = { weeks: [], season: 0, week: 0, game: '', who: 'rb', fmt: 'half', data: {} };
-try { const p = JSON.parse(localStorage.getItem('ffa-box') || '{}'); if (['rb', 'all'].includes(p.who)) S.who = p.who; if (['ppr', 'half', 'std'].includes(p.fmt)) S.fmt = p.fmt; } catch { /* private window */ }
-const save = () => { try { localStorage.setItem('ffa-box', JSON.stringify({ who: S.who, fmt: S.fmt })); } catch { /* private window */ } };
-const get = async (f) => { const r = await fetch(`data/${f}`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
-const load = async (w) => (S.data[w] ??= await get(`week-${w}.json`));
-const score = (g) => (g.as === '' ? `${g.a} at ${g.h}` : `${g.a} ${g.as} at ${g.h} ${g.hs}`);
-const day = (g) => new Date(`${g.d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-const opt = (v, label, on) => `<option value="${v}"${on ? ' selected' : ''}>${label}</option>`;
-const has = (g, t) => g.a === t || g.h === t;
-
-function team(t, players) {
-  const rb = S.who === 'rb', list = players.filter((p) => !rb || p.p === 'RB');
-  const sum = (k) => list.reduce((n, p) => n + p[k], 0), C = sum('c'), T = sum('t');
-  const part = (n, of) => (of ? `${Math.round(100 * n / of)}%` : '–');
-  const pts = (p) => (S.fmt === 'half' ? (p.std + p.ppr) / 2 : p[S.fmt]).toFixed(1);
-  const line = (p) => [p.c && `${p.ry} rush yds`, p.t && `${p.r} rec, ${p.y} yds`, p.td && `${p.td} TD`].filter(Boolean).join(' · ') || 'No carries or targets';
-  const cell = (n, of) => `<td><b>${n}</b><small>${part(n, of)}</small></td>`;
-  const rows = list.map((p) => `<tr><td><span class="name">${esc(p.n)}</span>${rb ? '' : ` <span class="pos">${p.p}</span>`}<small>${line(p)}</small></td><td>${p.s == null ? '–' : `${p.s}%`}</td>${cell(p.c, C)}${cell(p.t, T)}${rb ? `<td><b>${part(p.c + p.t, C + T)}</b></td>` : ''}<td>${pts(p)}</td></tr>`).join('');
-  return `<article class="card"><h3>${t} <span>${TEAM[t] ?? ''}</span></h3><table><thead><tr><th scope="col">Player</th><th scope="col">Snaps</th><th scope="col">Car</th><th scope="col">Tgt</th>${rb ? '<th scope="col">Work</th>' : ''}<th scope="col">Pts</th></tr></thead><tbody>${rows}</tbody></table></article>`;
-}
-async function show() {
-  try {
-    const { games } = await load(S.week);
-    if (S.game !== 'all' && !games.some((g) => g.a === S.game)) S.game = games[0].a;
-    $('week').innerHTML = [...S.weeks].reverse().map((w) => opt(w, `Week ${w}`, w === S.week)).join('');
-    $('game').innerHTML = games.map((g) => opt(g.a, score(g), g.a === S.game)).join('') + opt('all', 'All games', S.game === 'all');
-    $('who').value = S.who; $('fmt').value = S.fmt;
-    $('games').innerHTML = games.filter((g) => S.game === 'all' || g.a === S.game).map((g) => `<section class="game"><h2>${score(g)}<small>${day(g)}</small></h2><div class="cards">${team(g.a, g.pl[g.a])}${team(g.h, g.pl[g.h])}</div></section>`).join('');
-  } catch (e) { console.error(e); $('games').innerHTML = "<p class=\"empty\">Box scores didn't load. Reload the page to try again.</p>"; }
-}
-// #JAX opens that team's latest game, #16-JAX its Week 16 game.
-async function fromHash() {
-  const m = location.hash.match(/^#(?:(\d+)-)?([A-Z]{2,3})$/); if (!m) return;
-  for (const w of m[1] ? [Number(m[1])] : [...S.weeks].reverse()) {
-    if (!S.weeks.includes(w)) return;
-    const g = (await load(w)).games.find((x) => has(x, m[2]));
-    if (g) { S.week = w; S.game = g.a; return; }
-  }
-}
-const mark = () => history.replaceState(null, '', S.game === 'all' ? location.pathname + location.search : `#${S.week}-${S.game}`);
-$('week').onchange = async (e) => { S.week = Number(e.target.value); if (S.game !== 'all') S.game = ''; await show(); mark(); };
-$('game').onchange = async (e) => { S.game = e.target.value; await show(); mark(); };
-$('who').onchange = (e) => { S.who = e.target.value; save(); show(); };
-$('fmt').onchange = (e) => { S.fmt = e.target.value; save(); show(); };
-addEventListener('hashchange', async () => { await fromHash(); show(); });
-try {
-  ({ weeks: S.weeks, season: S.season } = await get('index.json'));
-  S.week = S.weeks.at(-1);
-  $('sub').textContent = `${S.season} regular season · Weeks ${S.weeks[0]} to ${S.week}`;
-  await fromHash();
-} catch (e) { console.error(e); }
-show();
-</script>
+<script type="module" src="box.js?v=1"></script>
 </body>
 </html>

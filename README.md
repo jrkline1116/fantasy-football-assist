@@ -7,7 +7,7 @@ One site for all seven tools: fantasyfootballassist.com. Plain files, no build s
 | `index.html` | Home page | Done |
 | `defense/` | Defense Assist | Moved |
 | `handcuffs/` | Handcuff Assist. `scripts/build_snapshot.py` writes the plain-text table into the page | Moved |
-| `box-scores/` | Box Scores. `build_box.py` writes one data file per week | New |
+| `box-scores/` | Box Scores. `box.js` reads scores and stats live from ESPN; `build_box.py` writes running back snaps, one file per week | New |
 | `weather/` | Weather Assist | New |
 | `guides/` | All guides in one place | All moved |
 | `about.html`, `contact.html`, `privacy.html` | One of each | Done |
