@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const SITE = 'https://fantasyfootballassist.com';
-const PAGES = ['/', '/app/', '/injury/', '/defense/', '/handcuffs/', '/weather/', '/points-to-win/', '/league-history/', '/guides/'];
+const PAGES = ['/', '/app/', '/injury/', '/defense/', '/handcuffs/', '/box-scores/', '/weather/', '/points-to-win/', '/league-history/', '/guides/'];
 const DATA_JOBS = ['update-defense.yml', 'update-handcuffs.yml'];
 const TITLE = 'Site problem';
 const LABEL = 'site-health';

@@ -1,8 +1,8 @@
-"""Writes one small file per week with every game's carries, targets and snaps, for the Box scores view.
+"""Writes one small file per week with every game's carries, targets and snaps, for the Box Scores page.
 
 usage:
-  python3 scripts/build_box.py                          # downloads this season's nflverse files
-  python3 scripts/build_box.py STATS SNAPS GAMES OUTDIR # use local CSVs
+  python3 box-scores/build_box.py                          # downloads this season's nflverse files
+  python3 box-scores/build_box.py STATS SNAPS GAMES OUTDIR # use local CSVs
 """
 import csv, sys, json, os, re, datetime, tempfile, urllib.request, urllib.error
 from collections import defaultdict
@@ -28,7 +28,7 @@ else:
             dest = None   # snaps can come out later than the stats
         paths.append(dest)
     STATS, SNAPS, GAMES = paths
-    OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'box')
+    OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 
 num = lambda r, k: float(r.get(k) or 0)
 norm = lambda s: re.sub(r'\b(jr|sr|ii|iii|iv|v)$', '', re.sub(r'[^a-z ]', '', s.lower().replace('-', ' ')).strip()).strip()

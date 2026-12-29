@@ -1,12 +1,13 @@
 # Fantasy Football Assist
 
-One site for all six tools: fantasyfootballassist.com. Plain files, no build step, hosted on GitHub Pages.
+One site for all seven tools: fantasyfootballassist.com. Plain files, no build step, hosted on GitHub Pages.
 
 | Path | What it is | Status |
 |---|---|---|
 | `index.html` | Home page | Done |
 | `defense/` | Defense Assist | Moved |
 | `handcuffs/` | Handcuff Assist. `scripts/build_snapshot.py` writes the plain-text table into the page | Moved |
+| `box-scores/` | Box Scores. `build_box.py` writes one data file per week | New |
 | `weather/` | Weather Assist | New |
 | `guides/` | All guides in one place | All moved |
 | `about.html`, `contact.html`, `privacy.html` | One of each | Done |

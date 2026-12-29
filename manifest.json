@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Fantasy Football Assist",
   "short_name": "Football Assist",
-  "description": "Six free fantasy football tools.",
+  "description": "Seven free fantasy football tools.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
