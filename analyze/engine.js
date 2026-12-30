@@ -120,7 +120,8 @@ export function analyze(L, x) {
     const late = swapFor(rest.filter((p) => best.ids.has(p.id) || p.at > known)), any = swapFor(rest), early = any && any.id !== late?.id ? any : null;
     // a pickup has to hold up if the questionable starters before him sit too, so two backups never fight for one spot
     const gone = new Set(doubts.slice(0, n + 1).map((p) => p.id));
-    const worst = [...movable.filter((p) => !gone.has(p.id) && (best.ids.has(p.id) || p.at > known)), ...covers.filter((p) => p.at > known)], floor = bestLineup(L.slots, worst, pinned);
+    // (whoever covered an earlier starter is already in by now, even if his game has begun)
+    const worst = [...movable.filter((p) => !gone.has(p.id) && (best.ids.has(p.id) || keepers.has(p.id) || p.at > known)), ...covers], floor = bestLineup(L.slots, worst, pinned);
     const healthy = plan.filter((p) => !gone.has(p.id)).map((p) => p.id); // cover fills the open spot; it doesn't push out a healthy starter
     const top = free.filter((p) => p.at > known && !isQ(p) && !covers.includes(p)).map((p) => ({ p, b: bestLineup(L.slots, [...worst, p], pinned) })).filter((y) => y.b.ids.has(y.p.id) && healthy.every((i) => y.b.ids.has(i))).sort((a, b) => b.b.total - a.b.total)[0];
     const pickup = top && top.b.total - floor.total >= 1 ? top.p : null, drop = pickup ? drops().find((p) => !cut.has(p.id) && p.id !== early?.id && !keepers.has(p.id)) ?? null : null;

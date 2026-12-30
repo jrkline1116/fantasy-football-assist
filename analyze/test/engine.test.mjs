@@ -57,3 +57,8 @@ test('a better free quarterback is not cover for a questionable running back', (
   const L = base(); L.me[1].status = 'QUESTIONABLE'; L.me[5].proj = 2; L.free = [P('Free Qb', 'QB', 'GGG', null, 40), P('Free Rb', 'RB', 'GGG', null, 8)];
   assert.equal(of(analyze(L, X), 'plan')[0].pickup.name, 'Free Rb');
 });
+test('an earlier fill-in still counts when a later starter is in doubt', () => {
+  const L = base(); L.slots = [6, 4, 23]; L.me = [P('Te A', 'TE', 'CCC', 6, 8, { status: 'QUESTIONABLE' }), P('Wr A', 'WR', 'GGG', 4, 12, { status: 'QUESTIONABLE' }), P('Wr B', 'WR', 'GGG', 23, 11), P('Wr C', 'WR', 'GGG', 20, 10), P('Low', 'RB', 'GGG', 20, 1)];
+  L.free = [P('Free Te', 'TE', 'EEE', null, 7), P('Late Te', 'TE', 'GGG', null, 6)];
+  const p = of(analyze(L, X), 'plan'); assert.deepEqual(p.map((y) => y.pickup?.name ?? null), ['Free Te', null]); assert.equal(p[1].late.name, 'Wr C');
+});
