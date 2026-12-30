@@ -11,7 +11,7 @@ let opening = false;
 document.addEventListener('click', async (e) => {
   const a = e.target.closest?.('a[href*="app/#link"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault(); if (opening) return; opening = true;
-  try { (await import('./add-league.js?v=1')).open(here, () => { store((s) => s.removeItem(KEY)); }); } catch (err) { console.error(err); location.href = a.href; }
+  try { (await import('./add-league.js?v=2')).open(here, () => { store((s) => s.removeItem(KEY)); }); } catch (err) { console.error(err); location.href = a.href; }
   opening = false;
 });
 
@@ -30,7 +30,7 @@ if (head && here) {
     const added = store((s) => { const a = s.getItem('ffa-added'); s.removeItem('ffa-added'); return a; });
     names.replaceChildren();
     if (added) names.append(el('b', `${added} added. `));
-    if (list?.length) names.append(el('span', 'Your teams: ', 'm'), list.join(', '));
+    if (list?.length) { names.append(el('span', 'Your teams: ', 'm'), list.join(', ')); add.textContent = 'Manage teams'; }
     else if (!added) { names.append(el('span', 'In an ESPN or Sleeper league?', 'm')); add.textContent = 'Add your league'; }
   };
   (async () => {

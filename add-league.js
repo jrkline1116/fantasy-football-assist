@@ -1,10 +1,10 @@
-// The "Add a league" popup, opened from any page by teams.js. Sign in, choose ESPN or Sleeper, pick your team, done.
+// The "Your teams" popup, opened from any page by teams.js: add a league or remove a team. Sign in, choose ESPN or Sleeper, pick your team, done.
 // The page reloads at the end so its tools pick up the new league. It never leaves the page.
 import { account, connect } from './account.js?v=4';
 const root = new URL('./', import.meta.url), url = (p) => new URL(p, root).href;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ALL_OFF = { mode: 'off', tx_on: false, upside: false, news: false, practice: false, waiver: false, bye: false }; // the same as app.js: new accounts start with every alert off
-let dlg, me, tool = '', signedInHere = false, found = null, before = null, changed = () => {};
+let dlg, me, tool = '', stale = false, found = null, before = null, mine = [], changed = () => {};
 const $ = (s) => dlg.querySelector(s), say = (m) => { const e = $('.err'); if (e) e.textContent = m; };
 
 const CSS = `.ffa-dlg{--b:#1f4e8c;--o:#fff;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--line,#d9dfe6);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#17202b);padding:20px;font:400 16px/1.5 Barlow,"Segoe UI",Roboto,sans-serif;text-align:left}
@@ -33,7 +33,8 @@ async function api(action, body = {}) {
 const SCREEN = {
   email: () => show(`<h2>Add a league</h2><p>First, sign in so your leagues are saved. We'll email you a code. New here? This makes your free account.</p><form data-do="send"><label for="ffa-em">Email</label><input type="email" id="ffa-em" autocomplete="email" required value="${esc(read('fit-email'))}"><div class="act"><button class="go">Email me a code</button></div></form><p class="m">By signing in you agree to the <a href="${url('terms.html')}" target="_blank">terms</a> and <a href="${url('privacy.html')}" target="_blank">privacy policy</a>.</p>`, '#ffa-em'),
   code: (email) => show(`<h2>Check your email</h2><p>We sent a code to <b>${esc(email)}</b>. If you don't see it, check your spam folder.</p><form data-do="verify" data-email="${esc(email)}"><label for="ffa-otp">Code</label><input type="text" id="ffa-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required><div class="act"><button class="go">Sign in</button><button type="button" data-do="again">Use a different email</button></div></form>`, '#ffa-otp'),
-  pick: () => show(`<h2>Add a league</h2><p>Add it once and every tool on the site can use it. Where does your league play?</p><div class="big"><button type="button" class="go" data-do="espn">ESPN</button><button type="button" class="go" data-do="sleeper">Sleeper</button></div><p class="m">Yahoo is coming later.</p>`),
+  pick: () => show(`<h2>${mine.length ? 'Your teams' : 'Add a league'}</h2>${mine.length ? `<div class="list">${mine.map((t) => `<div class="row"><span>${esc(t.name)}<small>${esc(t.league)}</small></span><button type="button" data-do="ask" data-id="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">Remove</button></div>`).join('')}</div>` : ''}<p>${mine.length ? '<b>Add a league.</b> Where does it play?' : 'Add it once and every tool on the site can use it. Where does your league play?'}</p><div class="big"><button type="button" class="go" data-do="espn">ESPN</button><button type="button" class="go" data-do="sleeper">Sleeper</button></div><p class="m">Yahoo is coming later.</p>`),
+  ask: (t) => show(`<h2>Remove ${esc(t.name)}?</h2><p>It comes off every tool on this site, along with its alerts, if/then rules and automatic Points to Win targets. Nothing changes in your ESPN or Sleeper league, and you can add it back later.</p><div class="act"><button type="button" data-do="pick">Keep it</button><button type="button" class="go" data-do="remove" data-id="${esc(t.id)}">Remove team</button></div>`),
   sleeper: () => show(`<h2>Sleeper league</h2><form data-do="find"><label for="ffa-su">Sleeper username</label><input type="text" id="ffa-su" autocomplete="off" autocapitalize="off" spellcheck="false" required><p class="m">Use your username, not your email.</p><div class="act"><button class="go">Find my leagues</button><button type="button" data-do="pick">Back</button></div></form><div class="list"></div>`, '#ffa-su'),
   espn: (v = '') => show(`<h2>ESPN league</h2><form data-do="espnGo"><label for="ffa-el">League web address</label><input type="text" id="ffa-el" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="https://fantasy.espn.com/football/league?leagueId=…" value="${esc(v)}"><p class="m">Open your league at fantasy.espn.com in a browser and copy the whole address.</p><div class="act"><button class="go">Add league</button><button type="button" data-do="pick">Back</button></div></form><p class="m">Private league with the ESPN Connect extension? <button type="button" data-do="private" style="min-height:44px;padding:4px 10px">See the steps</button></p>`, '#ffa-el'),
   private(v = '') {
@@ -48,11 +49,23 @@ const read = (k) => { try { return localStorage.getItem(k) ?? ''; } catch { retu
 
 async function finish(name) {
   changed(); try { if (tool) sessionStorage.setItem('ffa-added', name); localStorage.removeItem('ffa-return'); } catch { /* ignore */ }
-  signedInHere = false; show(`<h2>${esc(name)} added</h2><p>Every tool on the site can use it now. Refreshing this page…</p>`); setTimeout(() => location.reload(), 900);
+  stale = false; show(`<h2>${esc(name)} added</h2><p>Every tool on the site can use it now. Refreshing this page…</p>`); setTimeout(() => location.reload(), 900);
 }
 const linked = async (r, name) => (r.teamId ? finish(name) : SCREEN.team(await api('leagueForInvite', { code: r.inviteCode }), r.inviteCode));
 
+// every team on the account, including ones kept by hand
+async function loadMine() {
+  before = await count();
+  const { data, error } = await me.sb.from('user_teams').select('id,name').order('sort').order('created_at'); if (error) throw error;
+  mine = data.map((t) => { const l = before?.find((x) => x.teamId === t.id); return { ...t, league: l ? `${l.league} · ${l.platform === 'espn' ? 'ESPN' : 'Sleeper'}` : 'Not synced with a league' }; });
+}
+
 const DO = {
+  ask: (b) => SCREEN.ask(mine.find((t) => t.id === b.dataset.id)),
+  async remove(b) {
+    const { error } = await me.sb.from('user_teams').delete().eq('id', b.dataset.id); if (error) throw new Error("That didn't go through. Try again in a minute.");
+    changed(); stale = true; await loadMine(); SCREEN.pick();
+  },
   close: () => dlg.close(), again: () => SCREEN.email(), pick: () => SCREEN.pick(), sleeper: () => SCREEN.sleeper(), espn: (b) => SCREEN.espn(b.dataset.v), private: () => SCREEN.private($('#ffa-el')?.value),
   async send() {
     const email = $('#ffa-em').value.trim(), sb = await connect(), { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: url('app/') } });
@@ -63,10 +76,10 @@ const DO = {
     const sb = await connect(), token = $('#ffa-otp').value.replace(/\D/g, ''); if (token.length < 6) throw new Error('Enter the code from the email.');
     const { error } = await sb.auth.verifyOtp({ email: f.dataset.email, token, type: 'email' });
     if (error) throw new Error(/expired|invalid/i.test(error.message) ? "That code didn't work or has expired. Check that you used the newest email." : error.message);
-    signedInHere = true; me = await account();
+    stale = true; me = await account();
     const { data: set, error: e2 } = await sb.from('user_settings').select('user_id').maybeSingle(); if (e2) throw e2;
     if (!set) { const { error: e3 } = await sb.from('user_settings').insert({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Phoenix', ...ALL_OFF }); if (e3) throw e3; }
-    before = await count(); SCREEN.pick();
+    await loadMine(); SCREEN.pick();
   },
   async find() {
     found = await api('sleeperLeagues', { username: $('#ffa-su').value.trim() });
@@ -93,10 +106,10 @@ export async function open(from, onChange) {
     dlg = document.createElement('dialog'); dlg.className = 'ffa-dlg'; dlg.setAttribute('aria-labelledby', 'ffa-dlg-t'); document.body.append(dlg);
     dlg.addEventListener('click', (e) => { if (e.target.closest('[data-leave]')) { e.stopPropagation(); return; } const b = e.target.closest('button[data-do]'); if (b) act(b.dataset.do, b, b); });
     dlg.addEventListener('submit', (e) => { e.preventDefault(); act(e.target.dataset.do, e.target, e.target.querySelector('.go')); });
-    dlg.addEventListener('close', () => { if (signedInHere) location.reload(); }); // signed in but didn't add one: the page still needs to know
+    dlg.addEventListener('close', () => { if (stale) location.reload(); }); // signed in or removed a team: the page's tools need to know
     // back from linking with the extension in another tab
     document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !dlg.open || !me || !before) return; const now = await count(), fresh = now?.find((l) => !before.some((b) => b.teamId === l.teamId)); if (fresh) finish(fresh.team); });
   }
-  me = await account(); if (me) SCREEN.pick(); else SCREEN.email();
-  before = me ? await count() : [];
+  me = await account(); if (!me) { before = []; return SCREEN.email(); }
+  show('<h2>Your teams</h2><p>Loading…</p>'); try { await loadMine(); } catch (e) { console.error(e); mine = []; } SCREEN.pick();
 }
