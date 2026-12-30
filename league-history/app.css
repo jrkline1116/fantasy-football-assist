@@ -454,3 +454,4 @@ td.heat .tn{display:block;font-size:.76rem;color:var(--ink);opacity:.8}
 .more{margin-top:12px}
 .more summary{cursor:pointer;font-weight:700;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .more[open] summary{margin-bottom:8px}
+.recapcta{margin-top:24px}.recapcta .btn{text-decoration:none;display:inline-block}

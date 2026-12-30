@@ -54,8 +54,12 @@
     if (!u?.user_id) throw new Error("No Sleeper user with that username.");
     const state = await sget("/state/nfl");
     let season = Number(state?.league_season || state?.season || currentSeason());
-    let leagues = await sget(`/user/${u.user_id}/leagues/nfl/${season}`) || [];
-    if (!leagues.length) { season -= 1; leagues = await sget(`/user/${u.user_id}/leagues/nfl/${season}`) || []; }
+    // Around New Year Sleeper moves to the next season, and only some leagues have renewed. List both years,
+    // leaving out last year's copy of a league that has already renewed (its history comes along).
+    const now = await sget(`/user/${u.user_id}/leagues/nfl/${season}`) || [], renewed = new Set(now.map((l) => String(l.previous_league_id)));
+    const last = await sget(`/user/${u.user_id}/leagues/nfl/${season - 1}`) || [];
+    const leagues = [...now, ...last.filter((l) => !renewed.has(String(l.league_id)))];
+    if (!now.length) season -= 1;
     return { season, user: u.display_name || u.username, leagues: leagues.map((l) => ({ id: String(l.league_id), name: l.name, teams: l.total_rosters, season: l.season })) };
   }
 
