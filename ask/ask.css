@@ -30,3 +30,5 @@ details summary{display:flex;align-items:center;min-height:44px;color:var(--focu
 .notes{margin:10px 0 0;padding-left:18px;font-size:14.5px;color:var(--muted)}
 .how{margin-top:34px;padding-top:4px;border-top:1px solid var(--line)}.how li{margin:6px 0;max-width:68ch}.how p{max-width:68ch}
 .lock{border:1px dashed var(--line);border-radius:12px;padding:4px 18px 16px}.lock h2{margin-top:14px}.lock li{margin:6px 0}
+.more{margin:18px 0 0}main a.btn{color:var(--on-brand)}
+.ex section>h2{font-size:28px;margin:34px 0 12px}.ex article{margin:0 0 16px}.ex .q{font-size:23px;margin:0}.ex .res{margin-top:12px}

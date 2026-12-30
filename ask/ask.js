@@ -1,4 +1,4 @@
-// Ask tab (private beta). Sends a question to the `ask` server function and shows the table it returns.
+// Ask tab. Sends a question to the `ask` server function and shows the table it returns.
 // The server decides who may use it: this page only shows the result. No numbers are worked out here.
 import { account } from '../account.js?v=4';
 
@@ -14,10 +14,7 @@ async function ask(body) {
   throw Object.assign(new Error(reply?.error ?? "Couldn't reach the server. Check your connection and try again."), { code: reply?.code });
 }
 
-function usage(month, left) {
-  const cost = month.cost < 0.01 && month.cost > 0 ? 'under $0.01' : `$${month.cost.toFixed(2)}`;
-  $('use').textContent = `${left != null ? `${left} left today. ` : ''}This month: ${month.questions} question${month.questions === 1 ? '' : 's'}, ${cost}`;
-}
+const usage = (left) => { $('use').textContent = left == null ? '' : left ? `${left} question${left === 1 ? '' : 's'} left today` : 'No questions left today. More tomorrow.'; };
 
 // Stats down the side and groups across the top, so it fits a phone.
 function mainTable(r) {
@@ -47,33 +44,33 @@ async function send(question) {
   try {
     const a = await ask({ action: 'ask', question });
     card.replaceChildren(card.firstChild, el('p', { className: 'say', textContent: a.answer }), ...a.results.map(result));
-    usage(a.month, a.left);
+    usage(a.left);
     if ($('q').value.trim() === question) $('q').value = '';
   } catch (e) {
-    card.lastChild.className = 'say bad'; card.lastChild.textContent = e.message;
+    card.lastChild.className = 'say bad'; card.lastChild.textContent = e.message; if (e.code === 'daily_limit') usage(0);
   } finally { $('go').disabled = false; $('go').textContent = 'Ask'; }
 }
 
-// For everyone who doesn't have it: what it does, with a real example, and that it isn't open yet.
-function locked(signIn) {
-  $('gate').replaceChildren(el('section', { className: 'lock' }, el('h2', { textContent: 'Coming soon' }), el('p', { textContent: 'Ask will be a paid extra, and it isn\'t open yet. Every other tool on the site is free.' }),
-    el('p', {}, el('b', { textContent: 'You\'ll be able to ask things like:' })), el('ul', {}, ...TRIES.map((t) => el('li', { textContent: t }))),
-    el('p', {}, el('a', { href: '../analyze/', textContent: 'Try Analyze' }), ' for free lineup and pickup suggestions.'), signIn ? el('p', { className: 'muted' }, 'Already have it? ', el('a', { href: '../app/#link=ask', textContent: 'Sign in' })) : null));
+// Signed out: what it does, and a way in.
+function signedOut() {
+  $('gate').replaceChildren(el('section', { className: 'lock' }, el('h2', { textContent: 'Free with an account' }),
+    el('p', { textContent: 'Sign in with your email to ask your own questions, such as:' }), el('ul', {}, ...TRIES.map((t) => el('li', { textContent: t }))),
+    el('p', {}, el('a', { className: 'btn', href: '../app/#link=ask', textContent: 'Sign in' }))));
 }
 function gate(text, link) { $('gate').replaceChildren(el('p', { textContent: text }), link ? el('a', { className: 'btn', href: '../app/#link=ask', textContent: 'Sign in' }) : ''); }
 
 async function start() {
   try {
     const a = await account();
-    if (!a) return locked(true);
+    if (!a) return signedOut();
     sb = a.sb;
     const s = await ask({ action: 'status' });
     $('gate').hidden = true; $('form').hidden = false;
-    usage(s.month);
+    usage(s.left);
     $('tries').replaceChildren(...TRIES.map((t) => el('button', { type: 'button', textContent: t, onclick: () => { $('q').value = t; send(t); } })));
   } catch (e) {
     console.error(e);
-    if (e.code === 'no_access') locked(); else gate(e.message, e.code === 'signed_out');
+    gate(e.message, e.code === 'signed_out');
   }
 }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.replace(/\s+/g, ' ').trim(); if (q.length < 5) { $('q').focus(); return; } send(q); });
