@@ -354,7 +354,7 @@
           <li>On a computer, in Chrome or Edge, add <a href="${esc(CFG.ESPN_EXTENSION_URL)}" target="_blank" rel="noopener"><b>Fantasy Assist: ESPN Connect</b></a> from the Chrome Web Store.</li>
           <li>Click the puzzle-piece icon in the toolbar and pin it so it's one click away.</li>
           <li>Go to <b>fantasy.espn.com</b> and sign in.</li>
-          <li>Click the extension's icon, pick your league, then pick <b>League History</b>. This site opens with everything filled in. Tap <b>Load history</b>.</li>
+          <li>Click the extension's icon, pick your league, then pick <b>League History only</b>. This site opens with everything filled in. Tap <b>Load history</b>.</li>
         </ol>
         <p class="sub">The extension only reads your two ESPN login cookies when you click it, and only hands them to the site you pick.</p></details>` : ""}
       <details class="howto" ${CFG.ESPN_EXTENSION_URL ? "" : "open"}><summary><b>${CFG.ESPN_EXTENSION_URL ? "No extension? Use" : "Option B (easiest on a computer):"}</b> the one-click ESPN bookmark</summary>
@@ -379,24 +379,43 @@
     </div>`;
   }
 
+  // The extension or bookmark sent the league and login, so there's nothing to fill in: one button, codes tucked away.
+  function espnReadyHtml(o) {
+    return `<div class="panel ready">
+      <div class="plat"><span class="dot es">E</span><h2 style="margin:0">Your ESPN league is ready</h2></div>
+      <p>You're already signed in through ESPN. There's nothing to fill in.</p>
+      <div class="actions"><button class="btn" data-act="espnGo">Load history</button></div>
+      <div class="err" id="espnErr"></div>
+      <details class="howto"><summary>Show details</summary>
+        <p class="sub">These came from ESPN. The two codes work like a password, so don't share them or show them in screenshots.</p>
+        <label class="f" for="elg">League ID</label><input type="text" id="elg" value="${esc(o.espnVal)}" autocomplete="off" spellcheck="false">
+        <label class="f" for="es2">espn_s2</label><input type="text" id="es2" value="${esc(o.s2)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label class="f" for="esw">SWID</label><input type="text" id="esw" value="${esc(o.sw)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.92rem"><input type="checkbox" id="erem"> Remember my ESPN sign-in on this device (so updating later is one tap)</label>
+      </details>
+      <p class="sub" style="margin:12px 0 0"><button class="linkbtn" data-act="home">Load a different league</button></p>
+    </div>`;
+  }
+
   function renderLanding(o = {}) {
     S.league = null;
     $("tabs").innerHTML = ""; $("hdrActions").innerHTML = "";
     if (location.hash) history.replaceState(null, "", location.pathname);
     const p = S.pendingEspn; S.pendingEspn = null;
     if (p && !p.bad) Object.assign(o, { espnVal: p.league, s2: p.s2, sw: p.sw, fromBookmark: true });
+    const ready = o.fromBookmark && o.espnVal && o.s2 && o.sw;
     const recent = store.get("flha:recent", []).filter((r) => r.slug);
     $("main").innerHTML = `
       ${o.notice ? `<p class="warnbox" style="margin-top:16px">${esc(o.notice)}</p>` : ""}
-      <section class="hero">
+      ${ready ? espnReadyHtml(o) : `<section class="hero">
         <h2>Your league's whole history, in one place.</h2>
         <p>All-time standings, average finish, points for and against, championships, and who you beat most (and who owns you), back to the season your league started. Free for Sleeper and ESPN leagues, including private ESPN leagues.</p>
-      </section>
+      </section>`}
 
       ${p?.bad ? `<p class="warnbox">ESPN didn't send a complete login. Open your league on fantasy.espn.com while signed in, then click the bookmark or extension again.</p>` : ""}
 
       <div id="linked"></div>
-      <div class="connect">
+      ${ready ? "" : `<div class="connect">
         <div class="panel">
           <div class="plat"><span class="dot sl">S</span><h3 style="margin:0">Sleeper</h3></div>
           <p class="sub">Enter your Sleeper username to pick a league, or paste a league ID. Previous seasons are found automatically.</p>
@@ -428,7 +447,7 @@
             ${o.espnPrivate || o.fromBookmark || o.showPriv ? "" : `<button class="btn ghost small" data-act="espnPrivate" id="privBtn">My league is private</button>`}</div>
           <div class="err" id="espnErr">${esc(o.espnErr && !(o.espnPrivate && !o.espnHadCreds) ? o.espnErr : "")}</div>
         </div>
-      </div>
+      </div>`}
 
       <p style="margin-top:16px">Just looking? <button class="linkbtn" data-act="demo">Open a demo league</button> to see every screen.</p>
 

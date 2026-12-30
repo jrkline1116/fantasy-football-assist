@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.2"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.3"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -671,6 +671,17 @@ function espnFromBookmark() {
   espnDlg({ league: p.league, s2: p.s2, sw: p.sw, private: true, fromBookmark: true });
 }
 function espnDlg(prefill = {}) {
+  // sent by the extension or bookmark: nothing to fill in, so just one button with the codes tucked away
+  if (prefill.fromBookmark && !prefill.reconnect && prefill.league) return openDlg(`<h3>Your ESPN league is ready</h3>
+    <p>You're already signed in through ESPN. There's nothing to fill in.</p>
+    <p class="sub">Already linked this league? This refreshes its saved ESPN login.</p>
+    <div class="actions"><button class="btn" data-act="espnGo">Link league</button></div>
+    <div id="dlgErr" class="err"></div>
+    <details class="howto"><summary>Show details</summary>
+      <p class="sub">These came from ESPN. The two codes work like a password, so don't share them or show them in screenshots. The app stores them encrypted and only uses them to read your league.</p>
+      <label class="f" for="elg">League ID</label><input type="text" id="elg" value="${esc(prefill.league)}" autocomplete="off" spellcheck="false">
+      <label class="f" for="es2">espn_s2</label><input type="text" id="es2" value="${esc(prefill.s2)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="f" for="esw">SWID</label><input type="text" id="esw" value="${esc(prefill.sw)}" autocomplete="off" autocapitalize="off" spellcheck="false"></details>`);
   const priv = !!prefill.reconnect || !!prefill.private;
   openDlg(`<h3>${prefill.reconnect ? "Reconnect ESPN" : "Link an ESPN league"}</h3>
     ${prefill.reconnect ? `<p class="sub">ESPN stopped accepting the saved login. Copy fresh cookies (steps below) and tap Reconnect.</p>` :
@@ -702,7 +713,7 @@ function espnDlg(prefill = {}) {
           <li>On a computer, in Chrome or Edge, add <a href="${esc(CFG.ESPN_EXTENSION_URL)}" target="_blank" rel="noopener"><b>Fantasy Assist: ESPN Connect</b></a> from the Chrome Web Store.</li>
           <li>Click the puzzle-piece icon in the toolbar and pin it so it's one click away.</li>
           <li>Go to <b>fantasy.espn.com</b> and sign in.</li>
-          <li>Click the extension's icon, pick your league, then pick <b>Injury Assist</b>. This app opens with everything filled in. Tap <b>${prefill.reconnect ? "Reconnect" : "Link league"}</b>.</li>
+          <li>Click the extension's icon, pick your league, then pick <b>Fantasy Football Assist</b>. This app opens with everything filled in. Tap <b>${prefill.reconnect ? "Reconnect" : "Link league"}</b>.</li>
         </ol>
         <p class="sub">The extension only reads your two ESPN login cookies when you click it, and only hands them to the app you pick.</p></details>`}
       ${prefill.fromBookmark ? "" : `<details class="howto" ${CFG.ESPN_EXTENSION_URL ? "" : "open"}><summary><b>${CFG.ESPN_EXTENSION_URL ? "No extension? Use" : prefill.reconnect ? "Easiest:" : "Option B (easiest on a computer):"}</b> the one-click ESPN bookmark</summary>
