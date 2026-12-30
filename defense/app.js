@@ -205,7 +205,7 @@ function applyLeague() {
 async function loadLeagues() {
   const note = document.getElementById('leagueNote'), box = document.getElementById('leaguePick');
   try {
-    const acct = await import('../account.js?v=3');
+    const acct = await import('../account.js?v=4');
     const me = await acct.account();
     if (!me) return;
     note.textContent = 'Checking your leagues…';

@@ -1,5 +1,5 @@
 // Analyze tab: loads one linked league, runs engine.js and writes the results in plain sentences.
-import { account } from '../account.js?v=3';
+import { account } from '../account.js?v=4';
 import { analyze } from './engine.js?v=2';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

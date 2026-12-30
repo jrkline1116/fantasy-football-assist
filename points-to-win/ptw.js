@@ -1,7 +1,7 @@
 // Points to Win page. Targets are saved in this browser. While the page is open it reads
 // live box scores straight from ESPN. For people who are signed in, it also reads Sleeper's stats, the way the alerts do;
 // targets are also saved to the server, which sends alerts with the page closed.
-import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=3';
+import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=4';
 import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=4';
 import { evaluateBoth, fromSleeper } from './sleeper.js?v=3';
 import { loadPlayers, findPlayers } from './search.js?v=1';
