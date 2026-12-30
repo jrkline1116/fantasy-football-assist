@@ -17,7 +17,7 @@ h1{margin:0;font-size:clamp(34px,5vw,44px)}main h2{font-size:24px;margin:26px 0 
 .games li+li{border-top:1px solid var(--line)}
 .game{width:100%;border:0;background:none;text-align:left;cursor:pointer;display:grid;grid-template-columns:68px minmax(0,1fr) minmax(0,1.25fr);gap:8px 14px;align-items:center;padding:12px 16px}
 .game:hover{background:color-mix(in srgb,var(--focus) 7%,transparent)}.game:focus-visible{outline-offset:-3px}
-.logos{display:flex;gap:6px}.logos img{object-fit:contain}
+.badges{display:flex;gap:4px}.badge{display:grid;place-items:center;width:32px;height:30px;border-radius:6px;border:1px solid rgba(255,255,255,.28);color:#fff;font:600 15px/1 "Barlow Condensed","Arial Narrow",sans-serif}
 .who b{font-size:17px;font-weight:600;display:block;line-height:1.3}.who small{color:var(--muted);font-size:14px}
 .wx{display:grid;grid-template-columns:30px 50px 104px 1fr;gap:10px;align-items:center}
 .ic{width:30px;height:30px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
