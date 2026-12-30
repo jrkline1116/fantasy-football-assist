@@ -569,7 +569,7 @@ render();
 </script>
 <script type="module">
 // Your backs: for each running back you roster in a linked league, who's next and is he available.
-import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=3';
+import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=4';
 const $ = (id) => document.getElementById(id), nfl = (t) => ({ WAS: 'WSH', LA: 'LAR', JAC: 'JAX' }[t] ?? t);
 const key = (p) => `${normName(p.name)}|${nfl(p.team)}`;
 const backs = new Map(DATA.teams.flatMap((t) => [...t.backs, ...(t.out || [])].map((p) => [key(p), { p, t }])));
@@ -608,6 +608,6 @@ try {
 } catch (e) { console.error(e); $('mineNote').textContent = "Your leagues didn't load. Reload to try again."; }
 </script>
 
-  <script type="module" src="../teams.js?v=1"></script>
+  <script type="module" src="../teams.js?v=2"></script>
 </body>
 </html>

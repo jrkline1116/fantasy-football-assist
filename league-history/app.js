@@ -161,7 +161,7 @@
   // Leagues linked on this site can use the ESPN login saved there. The login stays on the server.
   const via = () => store.get("flha:via", {});
   let acctP = null;
-  const acct = () => (acctP ??= import("../account.js?v=3").then((m) => m.account()));
+  const acct = () => (acctP ??= import("../account.js?v=4").then((m) => m.account()));
   async function linkedCall(action, payload) {
     const me = await acct();
     if (!me) { const e = new Error("Sign in on the Injury page to update this league."); e.private = true; throw e; }

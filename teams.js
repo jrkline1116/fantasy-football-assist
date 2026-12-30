@@ -1,9 +1,19 @@
 // The "Your teams" strip under the menu on every tool page: shows linked teams and adds another from anywhere.
-// Linking itself happens on the Injury page (app/#link=tool), which sends people back here when it's done.
-import { account, hasSession } from './account.js?v=3';
+// Any link to app/#link opens the popup in add-league.js, so people stay on the page. If that can't load, the link still
+// works: the Injury page links the league and sends them back.
+import { account, hasSession } from './account.js?v=4';
 const root = new URL('./', import.meta.url), here = location.pathname.slice(root.pathname.length).split('/')[0], KEY = 'ffa-teams';
 const head = document.querySelector('.ffa-head'), el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const store = (fn) => { try { return fn(sessionStorage); } catch { return null; } };
+
+// Every "link a league" link on the page opens the popup instead.
+let opening = false;
+document.addEventListener('click', async (e) => {
+  const a = e.target.closest?.('a[href*="app/#link"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); if (opening) return; opening = true;
+  try { (await import('./add-league.js?v=1')).open(here, () => { store((s) => s.removeItem(KEY)); }); } catch (err) { console.error(err); location.href = a.href; }
+  opening = false;
+});
 
 if (head && here) {
   const style = el('style', `.ffa-teams{background:var(--surface,#fff);border-bottom:1px solid var(--line,#d9dfe6);color:var(--ink,#17202b);font:500 14.5px/1.35 Barlow,"Segoe UI",Roboto,sans-serif}
@@ -11,7 +21,7 @@ if (head && here) {
 .ffa-teams span{overflow-wrap:anywhere}.ffa-teams .m{color:var(--muted,#566270)}
 .ffa-teams a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--focus,#235fc0);text-decoration:none}.ffa-teams a:hover{text-decoration:underline}
 .ffa-teams a:focus-visible{outline:2px solid var(--focus,#235fc0);outline-offset:-2px}`);
-  const bar = el('section', '', 'ffa-teams'), row = el('div'), names = el('span'), add = el('a', 'Add a team');
+  const bar = el('section', '', 'ffa-teams'), row = el('div'), names = el('span'), add = el('a', 'Add a league');
   bar.setAttribute('aria-label', 'Your teams'); names.setAttribute('role', 'status');
   add.href = new URL(`app/#link=${here}`, root).href;
   document.head.append(style); row.append(names, add); bar.append(row); head.after(bar);
@@ -21,7 +31,7 @@ if (head && here) {
     names.replaceChildren();
     if (added) names.append(el('b', `${added} added. `));
     if (list?.length) names.append(el('span', 'Your teams: ', 'm'), list.join(', '));
-    else if (!added) { names.append(el('span', 'ESPN or Sleeper league?', 'm')); add.textContent = 'Add your team'; }
+    else if (!added) { names.append(el('span', 'In an ESPN or Sleeper league?', 'm')); add.textContent = 'Add your league'; }
   };
   (async () => {
     if (!hasSession()) return show([]);
