@@ -24,11 +24,11 @@
 
     // storyline text can name another manager as @key@
     const plain = (s) => s.replace(/@(.+?)@/g, (_, k) => name(k));
-    const rows = (list) => `<ul class="alist">${list.map((a) => `<li><span class="ic" aria-hidden="true">${a.icon}</span><div><div class="at"><span>${esc(a.title)}</span>${who(a.k)}</div><div class="d">${esc(plain(a.text))}</div></div></li>`).join("")}</ul>`;
+    const rows = (list, mine) => `<ul class="alist">${list.map((a) => `<li><span class="ic" aria-hidden="true">${a.icon}</span><div><div class="at"><span>${esc(a.title)}</span>${mine ? "" : who(a.k)}</div><div class="d">${esc(plain(a.text))}</div></div></li>`).join("")}</ul>`;
     const sweeps = (m) => `<div class="scroll"><table class="tight"><thead><tr><th class="l">Won them all</th><th class="l">Lost them all</th><th class="l">Scores</th></tr></thead><tbody>${m.sweeps.map((s) => `<tr><td class="l mgr">${who(s.k)}</td><td class="l">${who(s.o)}</td><td class="l num">${s.games.map((g) => `${f1(g.my)}–${f1(g.their)} <span class="muted">wk ${g.w}</span>`).join("<br>")}</td></tr>`).join("")}</tbody></table></div>`;
 
     // One person's season, in one card
-    function team(m, k, sel) {
+    function team(m, k) {
       const t = m.T[k]; if (!t) return "";
       const r = t.row, res = m.complete ? (t.rank === 1 ? "🏆 Champion" : `Finished ${ord(t.rank)} of ${m.N}`) : `${ord(t.rank)} of ${m.N} so far`;
       const swB = t.sw.reduce((a, x) => (x.w > a.w ? x : a)), swW = t.sw.reduce((a, x) => (x.w < a.w ? x : a));
@@ -45,11 +45,17 @@
         (t.swept.length || t.sweptBy.length) && ["Head to head", t.swept.length ? `Swept ${t.swept.map((x) => esc(name(x))).join(", ")}` : `Swept by ${t.sweptBy.map((x) => esc(name(x))).join(", ")}`, t.swept.length && t.sweptBy.length ? `Swept by ${t.sweptBy.map((x) => esc(name(x))).join(", ")}` : "Every regular-season meeting"],
         ["With another schedule", `${half(swB.w)}-${half(swB.l)} to ${half(swW.w)}-${half(swW.l)}`, `Best with ${swB.k === k ? "their own" : `${esc(name(swB.k))}'s`}, worst with ${swW.k === k ? "their own" : `${esc(name(swW.k))}'s`}`],
       ].filter(Boolean);
-      const aw = [...m.awards, ...m.story].filter((a) => a.k === k), tip = (a) => plain(a.text);
-      return `<details class="recap${sel === k ? " sel" : ""}"${sel === k ? " open" : ""}><summary><span class="pl num">${t.rank}</span><span class="nm"><b>${esc(name(k))}</b><span class="tn">${esc(r.teamName)}</span></span><span class="qk"><span class="num">${rec(r.w, r.l, r.t)}</span>${t.draft ? `<span class="tn">Draft ${t.draft.grade}</span>` : ""}</span></summary><div class="rbody"><p class="res">${res}</p>
-        ${aw.length ? `<div class="badges">${aw.map((a) => `<span title="${esc(tip(a))}">${a.icon} ${esc(a.title)}</span>`).join("")}</div>` : ""}
-        <dl>${c.map(([a, b, d]) => `<div><dt>${a}</dt><dd><b>${b}</b><span>${d}</span></dd></div>`).join("")}</dl>
-        <div class="actions"><button class="btn ghost small" data-act="sumShareTeam" data-k="${esc(k)}">Share this recap</button><button class="btn ghost small" data-act="roster" data-year="${m.year}" data-k="${esc(k)}">Roster, draft and moves</button></div></div></details>`;
+      const aw = [...m.awards, ...m.story].filter((a) => a.k === k);
+      const L = m.lineup, d = t.draft && [...t.draft.picks].sort((a, b) => a.pk.n - b.pk.n);
+      return `<div class="thead"><div><h2>${esc(name(k))}</h2><span class="tn">${esc(r.teamName)}</span></div><div class="res">${res}</div></div>
+        <div class="actions"><button class="btn small" data-act="sumShareTeam" data-k="${esc(k)}">Share this page 🔗</button><button class="btn ghost small" data-act="roster" data-year="${m.year}" data-k="${esc(k)}">Roster and moves</button></div>
+        ${aw.length ? rows(aw, true) : ""}
+        <h3>Season stats</h3><dl class="tstats">${c.map(([a, b, x]) => `<div><dt>${a}</dt><dd><b>${b}</b><span>${x}</span></dd></div>`).join("")}</dl>
+        ${L ? `<h3>Points per week by position</h3><div class="posrow">${L.posList.map((p) => `<div><span>${p}</span><b class="num">${f1(L.posAvg[p][k])}</b><span>${ord(L.posRank[p].get(k))}</span></div>`).join("")}</div>` : ""}
+        <details class="more"><summary>Every game</summary><div class="scroll"><table class="tight"><thead><tr><th>Week</th><th class="l">Opponent</th><th class="l">Result</th><th>Rank that week</th></tr></thead><tbody>
+          ${t.log.map((x) => `<tr><td class="num">${x.w}${x.po ? "*" : ""}</td><td class="l">${esc(name(x.op))}</td><td class="l num"><b class="${x.my > x.their ? "pos" : x.my < x.their ? "neg" : ""}">${x.my > x.their ? "W" : x.my < x.their ? "L" : "T"}</b> ${f1(x.my)}–${f1(x.their)}</td><td class="num">${x.rk ? ord(x.rk) : "—"}</td></tr>`).join("")}</tbody></table></div>${t.log.some((x) => x.po) ? `<p class="sub">* Playoffs</p>` : ""}</details>
+        ${d ? `<details class="more"><summary>Every draft pick, regraded</summary><div class="scroll"><table class="tight"><thead><tr><th>${m.draft.auction ? "Price" : "Pick"}</th><th class="l">Player</th><th class="l">Drafted → finished</th><th>Value</th></tr></thead><tbody>
+          ${d.map((x) => `<tr><td class="num">${m.draft.auction ? `$${x.pk.$ || 0}` : x.pk.n}</td><td class="l">${player(x)}</td><td class="l num">${x.pos}${x.dpos} → ${x.fpos ? x.pos + x.fpos : "unranked"}</td><td class="num">${plus(x.plus)}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
     }
 
     // Standings place after every week. One line stands out; tap another to switch.
@@ -154,8 +160,6 @@
         ...["Points king", "Best draft", "Beat the projections", "Beating the projections", "Unluckiest", "Most points, no playoffs", "Most sweeps", "Points left on the bench"].map(has)].filter(Boolean);
       // Sections, each with one or more short views. Only one view shows at a time.
       const S = [
-        ["top", "Highlights", [sub("top", "", "", `${hero(m)}
-          <div class="actions sact"><button class="btn" data-act="share">Share this summary 🔗</button></div>${rows(top)}`)]],
         ["awards", "Awards", [sub("awards", "Awards", "", rows(m.awards))]],
         ["rank", "Rankings", [
           sub("power", "Power", `The best team, whatever the bracket said: 40% record if you played everyone every week, 25% average points, 20% actual wins, 15% form over the last 4 regular-season weeks.`, power(m)),
@@ -177,13 +181,24 @@
           m.sweeps.length && sub("sweeps", "Sweeps", "Met more than once in the regular season, and one side won every time.", sweeps(m)),
           sub("games", "Big games", "", `<div class="cards">${side("Highest score", g.high, "gold")}${side("Lowest score", g.low)}${mar("Biggest blowout", g.blowout)}${mar("Closest game", g.closest)}${side("Best score in a loss", g.bestLoss)}${side("Lowest score in a win", g.worstWin)}</div>`),
           m.book.length && sub("book", "Record book", `Where ${m.year} landed on the league's all-time lists.`, `<div class="cards">${m.book.slice(0, 9).map((b) => card(`${b.place === 1 ? "All-time" : ord(b.place)} ${b.label}`, b.place === 1 ? "🏅 No. 1" : `No. ${b.place}`, bookTxt(b), b.place === 1 ? "gold" : "")).join("")}</div>`)]],
-        ["teams", "Recaps", [sub("teams", "Recaps", "In order of finish. Tap anyone to open their season.", `<div class="recaps">${m.list.map((t) => team(m, t.k, o.team)).join("")}</div>`)]],
       ].map(([id, label, v]) => ({ id, label, views: v.filter((x) => x && x.body) })).filter((x) => x.views.length);
-      const flat = S.flatMap((x) => x.views.map((v) => ({ sec: x, v })));
-      // o.view is a view's id or a section's id
-      const at = Math.max(0, flat.findIndex((x) => x.v.id === o.view || x.sec.id === o.view)), cur = flat[at], next = flat[at + 1];
       const go = (id, label, cls, on) => `<button class="${cls}" data-act="sumView" data-v="${id}"${on == null ? "" : ` aria-pressed="${on}"`}>${label}</button>`;
-      return `<nav class="snav" id="snav" aria-label="Season summary sections"><div class="secs">${S.map((x) => go(x.views[0].id, x.label, "sec", x === cur.sec)).join("")}</div>
+      const tiles = (skip) => `<div class="tiles">${m.list.filter((t) => t.k !== skip).map((t) => `<button class="tile" data-act="sumTeam" data-k="${esc(t.k)}"><span class="pl num">${m.complete && t.rank === 1 ? "🏆" : t.rank}</span><span class="nm"><b>${esc(name(t.k))}</b><span class="tn">${rec(t.row.w, t.row.l, t.row.t)}${t.draft ? ` · Draft ${t.draft.grade}` : ""}</span></span></button>`).join("")}</div>`;
+      const more = `<h2>More from ${m.year}</h2><div class="secs">${S.map((x) => go(x.views[0].id, x.label, "sec")).join("")}</div>`;
+
+      // one team's page
+      if (o.view === "teams" && o.team) return `${o.back ? "" : `<p>${go("top", "‹ League summary", "btn ghost small")}</p>`}${o.note || ""}
+        <section class="ssec">${team(m, o.team)}</section><h2>Other teams</h2>${tiles(o.team)}`;
+
+      // o.view is a view's id or a section's id; anything else is the front page
+      const flat = S.flatMap((x) => x.views.map((v) => ({ sec: x, v })));
+      const at = flat.findIndex((x) => x.v.id === o.view || x.sec.id === o.view), cur = flat[at], next = flat[at + 1];
+      if (!cur) return `${hero(m)}
+        <div class="actions sact"><button class="btn" data-act="share">Share this summary 🔗</button></div>${o.note || ""}
+        ${rows(top)}
+        <h2>Tap a team for its full stats</h2>${tiles()}
+        ${more}`;
+      return `<nav class="snav" id="snav" aria-label="Season summary sections"><div class="secs">${go("top", "‹ Summary", "sec", false)}${S.map((x) => go(x.views[0].id, x.label, "sec", x === cur.sec)).join("")}</div>
           ${cur.sec.views.length > 1 ? `<div class="subs">${cur.sec.views.map((v) => go(v.id, v.label, "subv", v === cur.v)).join("")}</div>` : ""}</nav>
         ${o.note || ""}
         <section class="ssec">${cur.v.note ? `<p class="sub">${cur.v.note}</p>` : ""}${cur.v.body}</section>

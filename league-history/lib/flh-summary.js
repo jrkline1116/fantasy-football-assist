@@ -100,6 +100,8 @@
       const l4 = last4.map((w) => wk[w].find((x) => x.k === t.k)?.pts).filter((x) => x != null); t.l4 = avg(l4);
       const e = regWeeks.slice(0, 4).map((w) => sc[w][t.k]).filter((x) => x != null); t.f4 = avg(e);
       t.l4ap = avg(last4.filter((w) => sc[w][t.k] != null), (w) => { const o = wk[w].filter((y) => y.k !== t.k); return o.length ? sum(o, (y) => (sc[w][t.k] > y.pts ? 1 : sc[w][t.k] === y.pts ? 0.5 : 0)) / o.length : 0; }) || 0;
+      // every counted game, with where the score ranked that week
+      t.log = [...mine].sort((a, b) => a.g.week - b.g.week).map((x) => ({ w: x.g.week, po: x.g.kind === "playoff", op: x.op, my: x.my, their: x.their, rk: x.g.kind === "reg" ? 1 + wk[x.g.week].filter((y) => y.pts > x.my).length : null }));
       t.bestWin = maxBy(mine.filter((x) => x.my > x.their && x.g.wks.length === 1), (x) => x.my - x.their);
       t.worstLoss = minBy(mine.filter((x) => x.my < x.their && x.g.wks.length === 1), (x) => x.their - x.my);
       // everyone else's schedule: same scores, different opponents
