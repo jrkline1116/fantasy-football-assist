@@ -1,5 +1,5 @@
 // The Analyze tab's checks. Pure functions: league data and stats in, a list of findings out. No AI and no network.
-// Projections are the league's own, from ESPN. Everything else is counted from this season's games.
+// Projections come from the league's own site (ESPN or Sleeper), in the league's scoring. Everything else is counted from this season's games.
 export const norm = (s) => (s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.'’`]/g, '').replace(/-/g, ' ').replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/\s+/g, ' ').trim();
 const NFLV = { LA: 'LAR', WAS: 'WSH' }, fix = (t) => NFLV[t] ?? t;
 const OUT = ['OUT', 'INJURY_RESERVE', 'SUSPENSION', 'DOUBTFUL'];
@@ -36,11 +36,12 @@ export function bestLineup(slots, players, pinned = []) {
 }
 
 /* ---------- who a defense faces ---------- */
-export function dstPoints(o, sc) {
-  const s = (id) => sc[id]?.dst ?? 0, step = (v, steps) => s(steps.find(([max]) => v <= max)[1]);
+// steps: a league's own points-allowed and yards-allowed steps (Sleeper). ESPN's are looked up by scoring item.
+export function dstPoints(o, sc, steps) {
+  const s = (id) => sc[id]?.dst ?? 0, pick = (v, list) => list.find(([max]) => v <= max)[1], step = (v, list) => s(pick(v, list));
   return s(99) * o.sacks + s(95) * o.ints + s(96) * o.fumLost + s(98) * o.safeties + s(97) * o.blocks + (s(103) || s(104)) * o.defTd
-    + step(o.pa, [[0, 89], [6, 90], [13, 91], [17, 92], [21, 121], [27, 122], [34, 123], [45, 124], [999, 125]])
-    + step(o.ya, [[99, 128], [199, 129], [299, 130], [349, 131], [399, 132], [449, 133], [499, 134], [549, 135], [9999, 136]]);
+    + (steps ? pick(o.pa, steps.pa) + pick(o.ya, steps.ya) : step(o.pa, [[0, 89], [6, 90], [13, 91], [17, 92], [21, 121], [27, 122], [34, 123], [45, 124], [999, 125]])
+    + step(o.ya, [[99, 128], [199, 129], [299, 130], [349, 131], [399, 132], [449, 133], [499, 134], [549, 135], [9999, 136]]));
 }
 // Each offense's main quarterback (most throws) by week: { NE: { 1: 'Drake Maye' } }
 export function mainQbs(stats) {
@@ -49,9 +50,9 @@ export function mainQbs(stats) {
   return Object.fromEntries(Object.entries(by).map(([t, w]) => [t, Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v.name]))]));
 }
 // What defenses scored against one offense, split by its quarterback, in this league's scoring.
-export function vsOffense(team, defense, qbs, scoring) {
+export function vsOffense(team, defense, qbs, scoring, steps) {
   const split = {};
-  for (const r of Object.values(defense.results)) if (r.off[team] && qbs[team]?.[r.week]) (split[qbs[team][r.week]] ??= []).push({ week: r.week, pts: dstPoints(r.off[team], scoring) });
+  for (const r of Object.values(defense.results)) if (r.off[team] && qbs[team]?.[r.week]) (split[qbs[team][r.week]] ??= []).push({ week: r.week, pts: dstPoints(r.off[team], scoring, steps) });
   return Object.entries(split).map(([qb, g]) => ({ qb, games: g.length, avg: r1(avg(g.map((x) => x.pts))), last: Math.max(...g.map((x) => x.week)) })).sort((a, b) => b.games - a.games);
 }
 
@@ -80,14 +81,14 @@ export function analyze(L, x) {
   const me = L.me.map(dress), started = (p) => p.at != null && p.at <= now;
   const starting = me.filter((p) => ![20, 21].includes(p.slot)), bench = me.filter((p) => p.slot === 20);
   const pinned = starting.filter(started), movable = [...starting, ...bench].filter((p) => !started(p));
-  const free = L.free.map(dress).filter((p) => !p.bye && !started(p) && !isOut(p) && p.proj > 0);
+  const count = {}, free = L.free.map(dress).filter((p) => !p.bye && !started(p) && !isOut(p) && p.proj > 0).sort((a, b) => b.proj - a.proj).filter((p) => (count[p.pos] = (count[p.pos] ?? 0) + 1) <= 20); // the best 20 at each position
   const qbs = mainQbs(x.stats), lines = seasonLines(x.stats);
   const nowTotal = r1(starting.reduce((s, p) => s + usable(p), 0)), best = bestLineup(L.slots, movable, pinned);
   const lastCall = L.lastWeek != null && L.week >= L.lastWeek;
   const recent = (p) => { const l = lines[`${norm(p.name)}|${p.pos}`]; if (!l) return null; const r = l.filter((y) => p.pos !== 'QB' || y.snap >= 50).slice(-4); if (!r.length) return null; return { games: r.length, pts: r1(avg(r.map((y) => points(y, L.scoring)))), snap: Math.round(avg(r.filter((y) => y.snap != null).map((y) => y.snap)) ?? 0) || null, opps: r1(avg(r.map((y) => y.opps))) }; };
   const matchup = (p) => {
     if (!p.opp || p.pos !== 'D/ST') return null;
-    const split = vsOffense(p.opp, x.defense, qbs, L.scoring), qb = L.qbs[p.opp]?.name ?? null, mine = split.find((s) => norm(s.qb) === norm(qb)), other = split.filter((s) => s !== mine && s.games >= 2);
+    const split = vsOffense(p.opp, x.defense, qbs, L.scoring, L.dst), qb = L.qbs[p.opp]?.name ?? null, mine = split.find((s) => norm(s.qb) === norm(qb)), other = split.filter((s) => s !== mine && s.games >= 2);
     return { qb, mine: mine ?? null, other, all: split.length ? r1(split.reduce((s, y) => s + y.avg * y.games, 0) / split.reduce((s, y) => s + y.games, 0)) : null, otherStatus: Object.fromEntries(other.map((o) => [o.qb, Object.entries(L.qbStatus).find(([n]) => norm(n) === norm(o.qb))?.[1] ?? null])) };
   };
   const show = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, opp: p.opp, home: p.home, at: p.at, proj: p.proj, status: p.status, bye: p.bye, own: p.own, waivers: p.waivers, recent: recent(p), matchup: matchup(p) });
@@ -171,6 +172,6 @@ export function analyze(L, x) {
   }
   const keep = finds.filter((f) => f.kind !== 'stash').map((f) => (f.kind === 'stash!' ? { ...f, kind: 'stash' } : f));
   const opp = L.opp.map(dress).filter((p) => ![20, 21].includes(p.slot));
-  return { league: L.league, week: L.week, myTeam: L.myTeam, oppTeam: L.oppTeam, lastCall, total: nowTotal, best: best.total, oppTotal: opp.length ? r1(opp.reduce((s, p) => s + usable(p), 0)) : null,
+  return { platform: L.platform ?? 'espn', league: L.league, week: L.week, myTeam: L.myTeam, oppTeam: L.oppTeam, lastCall, total: nowTotal, best: best.total, oppTotal: opp.length ? r1(opp.reduce((s, p) => s + usable(p), 0)) : null,
     started: pinned.length, finds: keep, lineup: best.picks.map((k) => ({ slot: k.slot, ...show(k.p) })).sort((a, b) => ORDER.indexOf(a.slot) - ORDER.indexOf(b.slot)) };
 }

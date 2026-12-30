@@ -1,6 +1,6 @@
 // Analyze tab: loads one linked league, runs engine.js and writes the results in plain sentences.
-import { account, signInUrl } from '../account.js?v=3';
-import { analyze } from './engine.js?v=1';
+import { account } from '../account.js?v=3';
+import { analyze } from './engine.js?v=2';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SLOT = { 0: 'QB', 1: 'QB', 2: 'RB', 3: 'RB/WR', 4: 'WR', 5: 'WR/TE', 6: 'TE', 7: 'OP', 16: 'D/ST', 17: 'K', 23: 'FLEX' };
@@ -29,7 +29,7 @@ const DRAW = {
     if (f.pickup) s += ` ${f.late && !f.weak ? 'A stronger backup' : 'To be covered'}: pick up ${nm(f.pickup)}${f.drop ? ` and drop ${esc(f.drop.name)}` : ''}.${f.moves ? ` He plays a different position, so move your other starters around to open a spot for him.` : ''}${claim(f.pickup)}`;
     return card(`If ${esc(q.name)} sits`, `<p>${s}</p>${table([[q, false, 'Questionable starter'], [f.late, false, 'Can wait'], [f.early, false, 'Plays earlier'], [f.pickup, true, 'Free agent']])}`);
   },
-  pickup: (f) => card(`Pick up ${esc(f.in.name)}`, `<p>Projected to add ${f1(f.gain)} points${f.over ? ` by replacing ${esc(f.over.name)}` : ''}${f.drop ? `. Drop ${esc(f.drop.name)}` : ''}.${claim(f.in)}</p>${table([[f.in, true, `Free agent, on ${f.in.own}% of teams`], [f.over, false, 'Your starter']])}`),
+  pickup: (f) => card(`Pick up ${esc(f.in.name)}`, `<p>Projected to add ${f1(f.gain)} points${f.over ? ` by replacing ${esc(f.over.name)}` : ''}${f.drop ? `. Drop ${esc(f.drop.name)}` : ''}.${claim(f.in)}</p>${table([[f.in, true, f.in.own == null ? 'Free agent' : `Free agent, on ${f.in.own}% of teams`], [f.over, false, 'Your starter']])}`),
   defense(f) {
     const line = (d) => { const m = d.matchup; if (!m?.qb) return ''; const team = esc(d.opp);
       let s = m.mine ? `Defenses average <b>${f1(m.mine.avg)}</b> against ${team} with ${esc(m.qb)} (${games(m.mine.games)})` : `${esc(m.qb)} hasn't been ${team}'s main quarterback in a game yet`;
@@ -71,16 +71,16 @@ async function run() {
   $('go').disabled = true; $('status').textContent = 'Checking your team…'; $('out').innerHTML = '';
   try {
     const [L, x] = await Promise.all([call({ action: 'analyze', teamId: $('league').value }), siteData()]);
-    $('out').innerHTML = draw(analyze(L, x)); $('status').textContent = `Checked ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Tap Analyze again after news.`;
+    $('out').innerHTML = draw(analyze(L, x)); $('status').textContent = `Checked ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Tap Analyze again after news.${L.platform === 'sleeper' ? ' Sleeper doesn\'t tell us who\'s on waivers, so check before you count on a pickup.' : ''}`;
   } catch (e) { console.error(e); $('status').textContent = e.message; }
   $('go').disabled = false;
 }
 async function start() {
   acct = await account().catch(() => null);
-  if (!acct) { $('status').innerHTML = `<a href="${signInUrl}">Sign in on the Injury page</a>, then come back here.`; return; }
-  const { leagues } = await call({ action: 'linkedLeagues' }), espn = leagues.filter((l) => l.platform === 'espn');
-  if (!espn.length) { $('status').innerHTML = '<a href="../app/#link">Link an ESPN league</a> to use this page. Sleeper isn\'t supported yet.'; return; }
-  $('league').innerHTML = espn.map((l) => `<option value="${esc(l.teamId)}">${esc(l.league)}: ${esc(l.team)}</option>`).join('');
+  if (!acct) { $('status').innerHTML = `<a href="../app/#link=analyze">Sign in and add your team</a>. You'll come back here after.`; return; }
+  const { leagues } = await call({ action: 'linkedLeagues', everyTeam: true });
+  if (!leagues.length) { $('status').innerHTML = '<a href="../app/#link=analyze">Add your team</a> to use this page. ESPN and Sleeper leagues work.'; return; }
+  $('league').innerHTML = leagues.map((l) => `<option value="${esc(l.teamId)}">${esc(l.league)}: ${esc(l.team)}</option>`).join('');
   $('pick').hidden = false; $('go').onclick = run; $('league').onchange = () => { $('out').innerHTML = ''; $('status').textContent = ''; };
 }
 if ($('go')) start().catch((e) => { console.error(e); $('status').textContent = e.message; });
