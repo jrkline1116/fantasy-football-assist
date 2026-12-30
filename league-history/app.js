@@ -103,14 +103,14 @@
     }
     if (raw === "demo") return { demo: true };
     const [sl, tab, yr, tm] = raw.split("/");
-    const sum = tab === "summary" ? { year: Number(yr) || null, team: Number(tm) || null } : null;
+    const sum = tab === "summary" ? { year: Number(yr) || null, team: Number(tm) || null, view: /^[a-z]+$/.test(tm || "") ? tm : null } : null;
     if (sl === "demo") return { demo: true, tab, sum };
     if (SLUG_RE.test(sl)) return { slug: sl, tab: tab || null, sum };
     return { landing: true };
   }
   function setHash(L) {
     const i = S.tab === "summary" && S.sTeam ? teamIdx(S.sYear, S.sTeam) : -1;
-    const h = "#" + L.slug + (S.tab === "summary" && S.sYear ? `/summary/${S.sYear}${i >= 0 ? `/${i + 1}` : ""}` : "");
+    const h = "#" + L.slug + (S.tab === "summary" && S.sYear ? `/summary/${S.sYear}${i >= 0 && S.sView === "teams" ? `/${i + 1}` : S.sView && S.sView !== "top" ? `/${S.sView}` : ""}` : "");
     if (location.hash !== h) history.replaceState(history.state, "", location.pathname + h);
   }
 
@@ -315,7 +315,7 @@
     S.tab = "overview"; S.minSeasons = null; S.selMgr = null; S.openOpp = null; S.selYear = null; S.selWeek = null;
     S.dYear = null; S.mvYear = "all"; S.mvMgr = ""; S.mvAll = false; S.rYear = null; S.rMgr = ""; S.back = [];
     if (S.pendingTab && [...TABS, SUMMARY_TAB, ...MOVE_TABS].some(([k]) => k === S.pendingTab)) S.tab = S.pendingTab;
-    S.pendingTab = null; S.trAll = false; S.sYear = null; S.sTeam = null; S.sRace = null; S.sJump = null; sumMemo = null;
+    S.pendingTab = null; S.trAll = false; S.sYear = null; S.sView = null; S.sTeam = null; S.sRace = null; S.sJump = null; sumMemo = null;
     recompute(); if (S.pendingSum) applySum(S.pendingSum); S.pendingSum = null; const j = S.sJump; if (!j) window.scrollTo(0, 0);
     render();
   }
@@ -654,7 +654,7 @@
   /* ---------------- in-page navigation with Back ---------------- */
   // Jumps between tabs (tap a name → roster, tap a year → season...) remember where you were.
   // Tapping a tab at the top starts fresh. The phone/browser back gesture works too.
-  const NAV_KEYS = ["tab", "selMgr", "openOpp", "selYear", "selWeek", "dYear", "dView", "mvYear", "mvMgr", "rYear", "rMgr", "sYear", "sTeam", "sRace"];
+  const NAV_KEYS = ["tab", "selMgr", "openOpp", "selYear", "selWeek", "dYear", "dView", "mvYear", "mvMgr", "rYear", "rMgr", "sYear", "sView", "sTeam", "sRace"];
   const TAB_LABEL = Object.fromEntries([...TABS, SUMMARY_TAB, ...MOVE_TABS]);
   function navLabel(v) {
     if (v.tab === "teams" && v.selMgr) return `${name(v.selMgr)}'s team page`;
@@ -716,7 +716,7 @@
     const years = S.stats.years;
     S.sYear = years.includes(x.year) ? x.year : years[years.length - 1];
     const t = x.team ? S.league.seasons.find((s) => s.year === S.sYear)?.teams[x.team - 1] : null;
-    S.sTeam = t ? S.canon(t.key) : null; S.sRace = S.sJump = S.sTeam;
+    S.sTeam = t ? S.canon(t.key) : null; S.sRace = S.sJump = S.sTeam; S.sView = t ? "teams" : x.view || null;
   }
   function summaryModel() {
     const e = DET[`${S.league.slug}:${S.sYear}`], src = S.league.seasons.find((s) => s.year === S.sYear);
@@ -752,8 +752,8 @@
       : e?.needLogin ? `<p class="tipbox">Draft grades, lineups and position rankings show up after someone in the league opens this page with the league linked to their account, or uses <b>Update this season</b> with their ESPN login.</p>`
       : e?.err ? `<p class="tipbox">Couldn't load lineups and player points, so some sections are missing. Try again in a few minutes.</p>`
       : `<p class="tipbox">${S.league.platform === "espn" ? "ESPN keeps weekly lineups from 2018 on, so" : "Player points weren't available for this season, so"} draft grades and lineup sections aren't shown for ${S.sYear}.</p>`;
-    return `<div class="chips" role="group" aria-label="Season">${[...years].reverse().map((y) => `<button class="chip" aria-pressed="${y === S.sYear}" data-act="sumYear" data-y="${y}">${y}</button>`).join("")}</div>
-      ${sumView(m, { team: S.sTeam, race: S.sRace, note })}`;
+    return `<div class="syear"><h2>Season summary</h2><select id="sumYear" aria-label="Season">${[...years].reverse().map((y) => `<option value="${y}"${y === S.sYear ? " selected" : ""}>${y}</option>`).join("")}</select></div>
+      ${sumView(m, { team: S.sTeam, race: S.sRace, view: S.sView, note })}`;
   }
 
   function head() {
@@ -1600,11 +1600,11 @@
         }
         case "share": return S.league.platform === "demo" ? toast("This is the demo league. Load your own to share it.") : shareDlg(S.tab === "summary" ? {} : null);
         case "sumShareTeam": return S.league.platform === "demo" ? toast("This is the demo league. Load your own to share it.") : shareDlg({ k: a.dataset.k });
-        case "sumYear": S.sYear = Number(a.dataset.y); S.sTeam = null; S.sRace = null; S.sJump = null; return render();
-        case "sumTeam": S.sTeam = S.sRace = S.sJump = a.dataset.k; return render();
+        case "sumView": { S.sView = a.dataset.v; S.sTeam = null; const y = window.scrollY; render();
+          const n = $("snav"), top = n ? n.getBoundingClientRect().top + window.scrollY - (document.querySelector("header")?.offsetHeight || 0) - 8 : 0; return window.scrollTo(0, Math.min(y, Math.max(0, top))); }
+        case "sumTeam": go({ sView: "teams", sTeam: a.dataset.k, sRace: a.dataset.k }); return document.querySelector(".recap.sel")?.scrollIntoView({ block: "start" });
         case "sumRace": { const y = window.scrollY, x = document.querySelector(".racebox")?.scrollLeft || 0; S.sRace = a.dataset.k; render(); window.scrollTo(0, y); const b = document.querySelector(".racebox"); if (b) b.scrollLeft = x; return; }
-        case "sumJump": return $("s-" + a.dataset.id)?.scrollIntoView({ block: "start", behavior: "smooth" });
-        case "gotoSummary": return go({ tab: "summary", sYear: Number(a.dataset.year), sTeam: null, sRace: null });
+        case "gotoSummary": return go({ tab: "summary", sYear: Number(a.dataset.year), sView: null, sTeam: null, sRace: null });
         case "smack": return smackDlg(a.dataset.ctx, { a: a.dataset.a, b: a.dataset.b, i: Number(a.dataset.i) });
         case "smackNext": return smackDlg(S.smack.ctx, S.smack.d, S.smack.i + 1);
         case "smackFlip": return smackDlg(S.smack.sm.flip.ctx, S.smack.sm.flip, 0);
@@ -1742,6 +1742,7 @@
     $("minSeasonsC").textContent = `${M.filter((m) => m.completeSeasons >= v).length} of ${M.length} managers`;
   });
   document.addEventListener("change", (e) => {
+    if (e.target.id === "sumYear") { S.sYear = Number(e.target.value); S.sTeam = null; S.sRace = null; S.sJump = null; return render(); }
     if (e.target.id === "minSeasons") {
       S.minSeasons = Number(e.target.value);
       const y = window.scrollY; render(); window.scrollTo(0, y); $("minSeasons")?.focus(); return;
