@@ -3,7 +3,7 @@
 // which is a copy of the server's _shared/ask-stats.js in fantasy-injury-tracker. Change both together.
 // Run: node ask/scripts/build_examples.mjs   (the "Update Ask tab stats" job runs it after the stats)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { lookup, open, plain, through } from './ask-stats.js';
+import { defenseLookup, lookup, open, plain, through } from './ask-stats.js';
 
 const ask = new URL('../', import.meta.url), read = (f) => readFileSync(new URL(f, ask), 'utf8');
 const db = open(JSON.parse(read('data/stats.json')), JSON.parse(read('data/events.json')).events);
@@ -21,6 +21,10 @@ const EXAMPLES = [
     ["How does Ja'Marr Chase do without Tee Higgins?", { player: "Ja'Marr Chase", groups: [{ with_teammate: 'Tee Higgins' }, { without_teammate: 'Tee Higgins' }] }],
     ['How does Brock Purdy do without Deebo Samuel?', { player: 'Brock Purdy', groups: [{ with_teammate: 'Deebo Samuel' }, { without_teammate: 'Deebo Samuel' }] }],
   ]],
+  ['Team defenses', [
+    ['How do fantasy defenses score against the Colts by quarterback?', { offense: 'IND', by_quarterback: true }],
+    ['How have defenses done against the Chiefs without Kenneth Walker?', { offense: 'KC', groups: [{ with_player: 'Kenneth Walker' }, { without_player: 'Kenneth Walker' }] }],
+  ]],
   ['Since something changed', [
     ["How has Ladd McConkey's usage changed since the Chargers fired their offensive coordinator?", { player: 'Ladd McConkey', event_id: '2026-LAC-OC' }],
     ["How has Blake Corum's workload changed since Week 9?", { player: 'Blake Corum', groups: [{ from_week: 1, to_week: 8 }, { from_week: 9 }] }],
@@ -31,7 +35,7 @@ const FEWEST = 5; // fewer than this (a new season, say) and last time's page st
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const table = (r) => `<div class="scroll"><table class="main"><thead><tr><th scope="col">Stat</th>${r.rows.map((x) => `<th scope="col">${esc(x.label)}</th>`).join('')}</tr></thead><tbody>${[['Weeks', r.rows.map((x) => x.weeks)], ...r.columns.map((c, i) => [c, r.rows.map((x) => x.cells[i])])].map(([name, cells]) => `<tr><th scope="row">${esc(name)}</th>${cells.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-const log = ({ columns, rows }, title) => `<details><summary>Week by week</summary><div class="scroll" tabindex="0" role="region" aria-label="${esc(title)} week by week"><table class="log"><thead><tr>${columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+const log = ({ columns, rows }, title) => `<details><summary>Week by week, and who was missing</summary><div class="scroll" tabindex="0" role="region" aria-label="${esc(title)} week by week"><table class="log${/missing$/.test(columns.at(-1)) ? ' ctx' : ''}"><thead><tr>${columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 const card = (q, r) => `<article><h3 class="q">${esc(q)}</h3>
 <p class="say">${esc(plain(r))}</p>
 <div class="res"><p class="cover"><b>${esc(r.title)}</b>, ${esc(r.subtitle)}. ${esc(r.weeks)}.</p>
@@ -39,7 +43,7 @@ ${r.warnings.length ? `<div class="warn">${r.warnings.map((w) => `<p>${esc(w)}</
 ${log(r.log, r.title)}
 ${r.notes.length ? `<ul class="notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div></article>`;
 
-const parts = EXAMPLES.map(([title, list]) => [title, list.map(([q, req]) => [q, lookup(db, req)]).filter(([q, r]) => {
+const parts = EXAMPLES.map(([title, list]) => [title, list.map(([q, req]) => [q, (req.offense ? defenseLookup : lookup)(db, req)]).filter(([q, r]) => {
   const ok = r.ok && r.rows.every((x) => x.weeks !== 'None');
   if (!ok) console.log(`Left out: ${q} ${r.message ?? 'No games on one side.'}`);
   return ok;
@@ -77,7 +81,7 @@ const html = `<!doctype html>
   ${between('<header class="ffa-head">', '</header>').replace(' aria-current="page"', '')}
   <main class="ex">
     <h1>${season} player splits</h1>
-    <p class="lead">Season averages hide a lot. These ${count} questions split a player's season by who threw him the ball, who was out, or when his role changed.</p>
+    <p class="lead">Season averages hide a lot. These ${count} questions split a season by who was at quarterback, who was out, or when something changed.</p>
     <p class="muted">${esc(through(db))}. Updated as new games come in.</p>
 ${parts.map(([t, list]) => `    <section><h2>${esc(t)}</h2>\n${list.map(([q, r]) => card(q, r)).join('\n')}\n    </section>`).join('\n')}
     <section class="how">
@@ -89,7 +93,7 @@ ${parts.map(([t, list]) => `    <section><h2>${esc(t)}</h2>\n${list.map(([q, r])
         <li><b>A split doesn't say why.</b> A player's numbers can change because of the opponent, the score or an injury, not only the change in the question.</li>
       </ul>
       <h2>Where the numbers come from</h2>
-      <p>This site's own code counts every number from play-by-play and box scores, regular season only. Points are PPR: one point per catch, one per 10 rushing or receiving yards, and six per rushing or receiving touchdown. Quarterbacks get one per 25 passing yards and four per passing touchdown, and lose two for an interception or lost fumble. The one-line answers are written by that code too.</p>
+      <p>This site's own code counts every number from play-by-play and box scores, regular season only. Player points are PPR: one point per catch, one per 10 rushing or receiving yards, and six per rushing or receiving touchdown. Quarterbacks get one per 25 passing yards and four per passing touchdown, and lose two for an interception or lost fumble. Defense points use ESPN's standard settings, and each game counts for the quarterback who played the most snaps. Absences come from weekly rosters and injury reports. The one-line answers are written by that code too.</p>
       <p class="muted">Stats from <a href="https://github.com/nflverse/nflverse-data" rel="noopener">nflverse</a>, used under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, with totals and averages added here.</p>
       <h2>More on usage and matchups</h2>
       <ul><li><a href="../../handcuffs/">Every team's backfield and its handcuff</a></li><li><a href="../../guides/when-the-starter-sits.html">What handcuffs score when the starter sits</a></li><li><a href="../../guides/wind-and-fantasy.html">How much wind hurts fantasy football</a></li></ul>

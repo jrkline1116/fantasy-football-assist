@@ -2,7 +2,7 @@
 // The server decides who may use it: this page only shows the result. No numbers are worked out here.
 import { account } from '../account.js?v=4';
 
-const TRIES = ['How has Reggie Virgil done with Beck compared to Slovis?', "How has Ladd McConkey's usage changed since the Chargers fired their OC?", "How does Ja'Marr Chase do without Tee Higgins?"];
+const TRIES = ['How do defenses score against the Colts by quarterback?', 'Which defense should I play this week, Bengals or Browns?', 'How has Reggie Virgil done with Beck compared to Slovis?', "How has Ladd McConkey's usage changed since the Chargers fired their OC?", "How does Ja'Marr Chase do without Tee Higgins?"];
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
 let sb = null;
@@ -26,7 +26,7 @@ function mainTable(r) {
     el('tbody', {}, ...[['Weeks', (x) => x.weeks], ...r.columns.map((c, i) => [c, (x) => x.cells[i]])].map(([name, get]) => el('tr', {}, el('th', { scope: 'row', textContent: name }), ...r.rows.map((x) => el('td', { textContent: get(x) }))))));
 }
 function logTable({ columns, rows }) {
-  return el('table', { className: 'log' }, el('thead', {}, el('tr', {}, ...columns.map((c) => el('th', { scope: 'col', textContent: c })))),
+  return el('table', { className: `log${/missing$/.test(columns.at(-1)) ? ' ctx' : ''}` }, el('thead', {}, el('tr', {}, ...columns.map((c) => el('th', { scope: 'col', textContent: c })))),
     el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', { textContent: c }))))));
 }
 function result(r) {
@@ -35,7 +35,7 @@ function result(r) {
     el('p', { className: 'cover' }, el('b', { textContent: r.weeks }), `. ${r.through}.`),
     r.warnings.length ? el('div', { className: 'warn' }, ...r.warnings.map((w) => el('p', { textContent: w }))) : null,
     el('div', { className: 'scroll' }, mainTable(r)),
-    r.log.rows.length ? el('details', {}, el('summary', { textContent: 'Week by week' }), el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: `${r.title} week by week` }, logTable(r.log))) : null,
+    r.log.rows.length ? el('details', { open: r.kind === 'defense' }, el('summary', { textContent: 'Week by week, and who was missing' }), el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: `${r.title} week by week` }, logTable(r.log))) : null,
     r.notes.length ? el('ul', { className: 'notes' }, ...r.notes.map((n) => el('li', { textContent: n }))) : null);
 }
 
