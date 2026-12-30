@@ -5,9 +5,10 @@ usage:
   python3 ask/scripts/build_data.py FOLDER OUT   # use files already downloaded to FOLDER
 
 One line per player per game, plus one line per receiver, passer and game (from play-by-play), so the
-server can answer "how did he do with this quarterback". Nothing here is averaged: the server does the math.
+server can answer "how did he do with this quarterback". Also one line per defense per game, for "how do defenses
+score against this offense", and who was missing from each offense that week. Nothing here is averaged: the server does the math.
 """
-import csv, datetime, gzip, json, os, re, sys, tempfile, unicodedata, urllib.error, urllib.request
+import csv, datetime, gzip, json, os, re, statistics, sys, tempfile, unicodedata, urllib.error, urllib.request
 from collections import defaultdict
 
 csv.field_size_limit(10**7)
@@ -17,6 +18,9 @@ REL = 'https://github.com/nflverse/nflverse-data/releases/download'
 FILES = {f'play_by_play_{YR}.csv.gz': f'{REL}/pbp/play_by_play_{YR}.csv.gz',
          f'stats_player_week_{YR}.csv': f'{REL}/stats_player/stats_player_week_{YR}.csv',
          f'snap_counts_{YR}.csv': f'{REL}/snap_counts/snap_counts_{YR}.csv',
+         f'stats_team_week_{YR}.csv': f'{REL}/stats_team/stats_team_week_{YR}.csv',
+         f'roster_weekly_{YR}.csv': f'{REL}/weekly_rosters/roster_weekly_{YR}.csv',
+         f'injuries_{YR}.csv': f'{REL}/injuries/injuries_{YR}.csv',
          'players.csv': f'{REL}/players/players.csv',
          'games.csv': 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv'}
 if len(sys.argv) >= 3:
@@ -91,7 +95,14 @@ for pid, wk in sorted(set(stats) | set(snaps), key=lambda k: (k[0], k[1])):
 
 # ---- play-by-play: who threw it
 pairs, thrown = defaultdict(lambda: [0, 0, 0, 0]), defaultdict(int)
+dst_td, def_only, safeties = defaultdict(int), defaultdict(int), defaultdict(int)   # (team, week) -> touchdowns by its D/ST; those not on kicks
+KICKS = {'kickoff', 'punt', 'field_goal', 'extra_point'}
 for p in rows(f'play_by_play_{YR}.csv.gz'):
+    if p['season_type'] == 'REG' and p['touchdown'] == '1' and p['td_team'] and p['play_type'] != 'no_play':
+        k, kick = (p['td_team'], int(p['week'])), p['play_type'] in KICKS
+        if kick or p['td_team'] != p['posteam']: dst_td[k] += 1
+        if not kick and p['td_team'] != p['posteam']: def_only[k] += 1
+    if p['season_type'] == 'REG' and p['safety'] == '1': safeties[p['defteam'], int(p['week'])] += 1
     if p['season_type'] != 'REG' or not p['passer_player_id'] or p['two_point_attempt'] == '1' or p['play_type'] == 'no_play' or p['sack'] == '1': continue
     if not p['receiver_player_id']: continue
     wk, passer, rec = int(p['week']), p['passer_player_id'], p['receiver_player_id']
@@ -112,6 +123,75 @@ for k, r in stats.items():
 if n and len(off) > max(3, n * 0.02):
     sys.exit(f'Play-by-play and box scores disagree on {len(off)} of {n} games, for example {off[:5]}. Not writing the file.')
 
+# ---- defenses: what each one did in each game, raw. The server turns it into fantasy points.
+# Points allowed leave out touchdowns the other team's defense scored, the way ESPN counts them. Yards are net of sacks.
+box = {(t['team'], int(t['week'])): t for t in rows(f'stats_team_week_{YR}.csv') if t['season_type'] == 'REG'}
+dst = []
+for g in games:
+    wk = int(g['week'])
+    if (g['home_team'], wk) not in played_games: continue
+    for d, o, pts in ((g['home_team'], g['away_team'], g['away_score']), (g['away_team'], g['home_team'], g['home_score'])):
+        a, b = box.get((d, wk)), box.get((o, wk))
+        if not a or not b or pts == '': continue
+        dst.append([wk, d, o, num(b, 'sacks_suffered'), num(a, 'def_interceptions'), num(a, 'fumble_recovery_opp'), dst_td[d, wk], safeties[d, wk],
+                    num(a, 'def_punt_blocks') + num(a, 'def_fg_blocks') + num(a, 'def_pat_blocks'),
+                    int(pts) - 6 * def_only[o, wk], num(b, 'passing_yards') + num(b, 'rushing_yards') - abs(num(b, 'sack_yards_lost'))])
+if len(dst) < len(played_games) * 0.98:
+    sys.exit(f'Only {len(dst)} defense lines for {len(played_games)} team games. Not writing the file.')
+
+# ---- who was missing: key players on each offense who sat out, and why, plus the injury report for games still to come
+# Key means a real role in the games he did play: 9 carries and targets a game for a back, 5 targets for a receiver,
+# 70% of snaps for a lineman, and for quarterbacks the opening starter or whoever led the last game.
+OLINE = {'T', 'G', 'C', 'OT', 'OG', 'OL'}
+roles, linemen, main_qb = defaultdict(list), defaultdict(list), {}
+for l in log:
+    d = dict(zip(['id', 'week', 'team', 'opp', 'snaps', 'snapPct'] + COLS, l))
+    roles[d['id'], d['team']].append((d['week'], d['snapPct'], d['car'] + d['tgt']))
+    if names[d['id']][1] == 'QB' and (d['snaps'] or d['att']):
+        k = (d['team'], d['week'])
+        main_qb[k] = max(main_qb.get(k, (0, '')), (d['snaps'] or d['att'], d['id']))
+for x in rows(f'snap_counts_{YR}.csv'):
+    if x['game_type'] == 'REG' and x['position'] in OLINE and int(float(x['offense_snaps'] or 0)) and gsis.get(x['pfr_player_id']):
+        linemen[gsis[x['pfr_player_id']], x['team']].append((int(x['week']), round(float(x['offense_pct']) * 100)))
+opener, key = {}, {}
+for (t, w), (_, q) in sorted(main_qb.items(), key=lambda x: x[0][1]): opener.setdefault(t, q)
+for (pid, t), g in roles.items():
+    full, pos = [x for x in g if (x[1] or 0) >= 25], names[pid][1]
+    if len(full) >= 2 and pos != 'QB' and sum(x[2] for x in full) / len(full) >= (9 if pos in ('RB', 'FB') else 5): key[pid, t] = pos
+for (pid, t), g in linemen.items():
+    if len(g) >= 3 and sum(x[1] for x in g) / len(g) >= 70: key[pid, t] = 'OL'
+hurt, report = {}, {}
+for i in rows(f'injuries_{YR}.csv'):
+    if i['season_type'] != 'REG' or not i['gsis_id']: continue
+    why = (i['report_primary_injury'] or i['practice_primary_injury']).lower()
+    if why and not why.startswith('not injury'): hurt[i['gsis_id'], int(i['week'])] = why
+    if i['report_status']: report[i['gsis_id'], i['team'], int(i['week'])] = i['report_status'].lower()
+# Someone on injured reserve can be there for an old injury. A one-week absence needs a report from that week or the last one.
+def reason(pid, wk, reserve):
+    past = [w for (p, w) in hurt if p == pid and (0 if reserve else wk - 2) < w <= wk]
+    return hurt[pid, max(past)] if past else ''
+coming = {(t, int(g['week'])) for g in games for t in (g['home_team'], g['away_team']) if (g['home_team'], int(g['week'])) not in played_games}
+soon = {t: min(w for x, w in coming if x == t) for t, _ in coming}
+missing, seen = [], set()
+for p in rows(f'roster_weekly_{YR}.csv'):
+    pid, t, wk = p['gsis_id'], p['team'], int(p['week'])
+    if p['game_type'] != 'REG' or (pid, t, wk) in seen: continue
+    qb = pid in names and names[pid][1] == 'QB' and pid in (opener.get(t), main_qb.get((t, max([w for x, w in main_qb if x == t and w < wk], default=0)), (0, ''))[1])
+    if (pid, t) not in key and not qb: continue
+    seen.add((pid, t, wk))
+    pos, name = 'QB' if qb else key[pid, t], names[pid][0] if pid in names else p['full_name']
+    if (t, wk) in played_games:
+        g = next((x for x in roles.get((pid, t), []) if x[0] == wk), None)
+        if p['status'] in ('INA', 'RES') and not g and not any(x[0] == wk for x in linemen.get((pid, t), [])): missing.append([wk, t, name, pos, 'out', reason(pid, wk, p['status'] == 'RES')])
+        elif g and pos != 'OL' and g[1] is not None:
+            usual = statistics.median(x[1] for x in roles[pid, t] if x[1] is not None)
+            if usual >= 40 and g[1] < usual / 2: missing.append([wk, t, name, pos, f'only {g[1]}% of snaps', hurt.get((pid, wk + 1), '')])
+    elif soon.get(t) == wk:
+        status = 'out' if p['status'] == 'RES' else report.get((pid, t, wk))
+        if status in ('out', 'doubtful', 'questionable'): missing.append([wk, t, name, pos, status, reason(pid, wk, p['status'] == 'RES')])
+ORDER = {'QB': 0, 'RB': 1, 'FB': 1, 'WR': 2, 'TE': 3, 'OL': 4}
+missing.sort(key=lambda m: (m[0], m[1], ORDER[m[3]], m[2]))
+
 keep = {l[0] for l in log}
 last = max(l[1] for l in log)
 order = {}
@@ -124,6 +204,11 @@ data = {
     'credit': 'nflverse, CC BY 4.0',
     'players': {p: [names[p][0], names[p][1], order[p]] for p in sorted(keep)},
     'games': [[int(g['week']), g['gameday'], g['away_team'], g['home_team']] for g in games if (g['home_team'], int(g['week'])) in played_games],
+    'next': [[int(g['week']), g['gameday'], g['away_team'], g['home_team']] for g in games if (g['home_team'], int(g['week'])) not in played_games],
+    'dstCols': ['week', 'def', 'opp', 'sk', 'int', 'fr', 'td', 'sf', 'blk', 'pa', 'ya'],
+    'dst': dst,
+    'missingCols': ['week', 'team', 'name', 'pos', 'status', 'why'],
+    'missing': missing,
     'team': {f'{t}-{w}': v for (t, w), v in sorted(team.items())},
     'logCols': ['id', 'week', 'team', 'opp', 'snaps', 'snapPct'] + COLS,
     'log': log,
@@ -134,5 +219,5 @@ data = {
 with open(OUT, 'w', encoding='utf-8') as f:
     json.dump(data, f, separators=(',', ':'), ensure_ascii=False)
 print(f"Season {YR}, through {data['lastGame']} (Week {last}, {data['weekGames'][0]} of {data['weekGames'][1]} games). "
-      f"{len(keep)} players, {len(log)} player games, {len(data['pairs'])} receiver-passer lines, {os.path.getsize(OUT) // 1024} KB. "
+      f"{len(keep)} players, {len(dst)} defense games, {len(missing)} missing-player lines, {len(log)} player games, {len(data['pairs'])} receiver-passer lines, {os.path.getsize(OUT) // 1024} KB. "
       f"Play-by-play mismatches: {len(off)} of {n}. Snap rows without a player match: {unmatched}.")
