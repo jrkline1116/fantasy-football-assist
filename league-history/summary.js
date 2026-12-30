@@ -108,7 +108,7 @@
     function redo(m) {
       const d = m.draft, rounds = []; for (const x of d.redo) (rounds[x.rd - 1] ||= []).push(x);
       const row = (x) => `<tr><td class="num rank1">${x.adp}</td><td class="l">${player(x)}<span class="tn">${x.pos}${x.r}, ${f1(x.pts)} points</span></td><td class="l">${x.was ? `${d.auction ? pickTxt(x.was, true) : `Pick ${x.was.pk.n}`}<span class="tn">${who(x.was.k)}</span>` : `<span class="muted">Not drafted</span>`}</td><td class="num">${x.move == null ? "—" : x.move ? `<span class="${x.move > 0 ? "pos" : "neg"}">${x.move > 0 ? "▲" : "▼"} ${Math.abs(x.move)}</span>` : "Same"}</td></tr>`;
-      return rounds.map((r, i) => `<details class="more"${i ? "" : " open"}><summary>Round ${i + 1}</summary><div class="scroll"><table class="tight"><thead><tr><th>ADP</th><th class="l">Player</th><th class="l">${d.auction ? "Really cost" : "Really went"}</th><th>Change</th></tr></thead><tbody>${r.map(row).join("")}</tbody></table></div></details>`).join("");
+      return rounds.map((r, i) => `<details class="more"${i ? "" : " open"}><summary>Round ${i + 1}</summary><div class="scroll"><table class="tight adp"><thead><tr><th>ADP</th><th class="l">Player</th><th class="l">${d.auction ? "Really cost" : "Really went"}</th><th>Change</th></tr></thead><tbody>${r.map(row).join("")}</tbody></table></div></details>`).join("");
     }
 
     function positions(m) {

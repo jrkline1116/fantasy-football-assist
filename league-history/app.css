@@ -404,6 +404,7 @@ td.heat .tn{display:block;font-size:.76rem;color:var(--ink);opacity:.8}
 @media (max-width:560px){
   table.tight th,table.tight td{padding-left:7px;padding-right:7px}
   table.tight th{white-space:normal}
+  table.adp td.l{white-space:normal}
 }
 .syear{display:flex;align-items:center;gap:12px;margin:10px 0}
 .syear h2{margin:0}
