@@ -50,9 +50,9 @@
     <p>When you link a league, league-mates who join with your invite link see team and manager names. They never see your email address, saved sign-ins or settings.</p>
     <h2 id="ai">Analyze and Ask</h2>
     <ul>
-      <li>Analyze reads your linked league from ESPN or Sleeper each time you use it. The free suggestions are worked out by this site's own code and aren't saved.</li>
-      <li>If you use an AI feature, we send Anthropic, the company that makes Claude, your question or a summary of your lineup: team names, players, projections and public injury reports. We don't send your email address or your ESPN sign-in.</li>
-      <li>We save your AI questions and answers with your account, along with what each one cost, to run the limits and avoid charging twice for the same answer. They're deleted if you delete your account.</li>
+      <li>Analyze reads your linked league from ESPN or Sleeper each time you use it. The suggestions are worked out by this site's own code, without AI, and aren't saved.</li>
+      <li>Ask uses AI. When you ask a question, we send Anthropic, the company that makes Claude, your question and the player stats needed to answer it. We don't send your email address, your ESPN sign-in or your linked leagues.</li>
+      <li>We save your Ask questions and answers with your account, along with what each one cost, to run the limits and avoid charging twice for the same answer. They're deleted if you delete your account.</li>
     </ul>
     <h2 id="history">League History</h2>
     <ul>
@@ -69,7 +69,7 @@
     <ul>
       <li><b>GitHub Pages</b> hosts the site, and <b>Cloudflare</b> runs its domain.</li>
       <li><b>Supabase</b> runs the database, sign-in and servers.</li>
-      <li><b>Anthropic</b> answers AI requests, only when you use an AI feature.</li>
+      <li><b>Anthropic</b> provides the AI for Ask, only when you ask a question.</li>
       <li><b>Resend</b> delivers sign-in emails.</li>
       <li><b>Apple, Google and Mozilla</b> deliver notifications to your device.</li>
       <li><b>ESPN and Sleeper</b> provide league data when you load or link a league. We can only read your league, not change it. ESPN also provides team logos, live scores and box scores, which your browser loads directly from ESPN. When you're signed in and following a live game in Points to Win, your browser also reads player stats directly from Sleeper.</li>

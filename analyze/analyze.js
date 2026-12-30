@@ -45,11 +45,6 @@ const DRAW = {
 };
 const PARTS = [['Lineup changes', ['hole', 'swap']], ['Questionable starters', ['plan']], ['Defense', ['defense']], ['Pickups', ['pickup']], ['Worth knowing', ['qbchange']], ['Stashes', ['stash']]];
 
-// The AI's take: its summary, then the moves in its order. Move titles come from the cards, never from the AI.
-const heading = (f) => DRAW[f.kind](f).match(/<h3>(.*?)<\/h3>/)[1];
-export function drawAi(ai, r) {
-  return `<section class="ai"><h2>The AI's take</h2>${ai.summary ? `<p>${esc(ai.summary)}</p>` : ''}${ai.steps.length ? `<ol>${ai.steps.map((s) => { const f = r.finds[Number(s.id.slice(1)) - 1]; return f ? `<li><b>${heading(f)}.</b> ${esc(s.why)}</li>` : ''; }).join('')}</ol>` : ''}<p class="sub">Written by AI from the numbers below and ESPN's injury reports. It can be wrong.</p></section>`;
-}
 export function draw(r) {
   const parts = PARTS.map(([title, kinds]) => [title, r.finds.filter((f) => kinds.includes(f.kind))]).filter(([, l]) => l.length);
   const moves = r.finds.some((f) => ['swap', 'hole'].includes(f.kind));
@@ -60,7 +55,7 @@ export function draw(r) {
 }
 
 /* ---------- loading ---------- */
-let acct, data, ai = null; // ai: { left } for people who have the AI, { locked } for everyone else, null if it can't be reached
+let acct, data;
 const json = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
 async function siteData() {
   if (data) return data;
@@ -72,28 +67,11 @@ async function call(body) {
   if (error || d?.error) throw new Error(d?.error ?? (await error.context?.json?.().catch(() => null))?.error ?? 'That didn\'t load. Try again in a minute.');
   return d;
 }
-async function callAi(body) {
-  const { data: d, error } = await acct.sb.functions.invoke('ask', { body });
-  if (!error && !d?.error) return d;
-  const x = d?.error ? d : await error.context?.json?.().catch(() => null); throw Object.assign(new Error(x?.error ?? 'The AI didn\'t answer. Try again in a minute.'), { code: x?.code, left: x?.left });
-}
-function aiBox(note = '') {
-  if (!ai) return;
-  if (ai.locked) { $('ai').innerHTML = '<div class="lock"><b>The AI\'s take is coming soon.</b> It explains these moves and adds the latest injury reports. It\'ll be a paid extra. Everything below is free.</div>'; return; }
-  const n = ai.left; $('ai').innerHTML = `<div class="ask"><button type="button" class="btn" id="aiGo"${n ? '' : ' disabled'}>Get the AI's take</button><span class="sub">${n ? `${n} left today` : 'None left today. More tomorrow.'}</span></div><p class="sub" role="status">${esc(note)}</p>`;
-  $('aiGo').onclick = async () => {
-    const team = $('league').value; $('aiGo').disabled = true; $('aiGo').textContent = 'Thinking…';
-    try {
-      const d = await callAi({ action: 'analyze', teamId: team, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); ai.left = d.left; if ($('league').value !== team) return;
-      $('out').innerHTML = `<div id="ai">${drawAi(d.ai, d.r)}</div>${draw(d.r)}`;
-    } catch (e) { console.error(e); if (e.left != null) ai.left = e.left; if (e.code === 'daily_limit') ai.left = 0; if ($('ai')) aiBox(e.message); }
-  };
-}
 async function run() {
   $('go').disabled = true; $('status').textContent = 'Checking your team…'; $('out').innerHTML = '';
   try {
     const [L, x] = await Promise.all([call({ action: 'analyze', teamId: $('league').value }), siteData()]);
-    $('out').innerHTML = `<div id="ai"></div>${draw(analyze(L, x))}`; aiBox(); $('status').textContent = `Checked ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Tap Analyze again after news.${L.platform === 'sleeper' ? ' Sleeper doesn\'t tell us who\'s on waivers, so check before you count on a pickup.' : ''}`;
+    $('out').innerHTML = draw(analyze(L, x)); $('status').textContent = `Checked ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Tap Analyze again after news.${L.platform === 'sleeper' ? ' Sleeper doesn\'t tell us who\'s on waivers, so check before you count on a pickup.' : ''}`;
   } catch (e) { console.error(e); $('status').textContent = e.message; }
   $('go').disabled = false;
 }
@@ -103,7 +81,6 @@ async function start() {
   const { leagues } = await call({ action: 'linkedLeagues', everyTeam: true });
   if (!leagues.length) { $('status').innerHTML = '<a href="../app/#link=analyze">Add your team</a> to use this page. ESPN and Sleeper leagues work.'; return; }
   $('league').innerHTML = leagues.map((l) => `<option value="${esc(l.teamId)}">${esc(l.league)}: ${esc(l.team)}</option>`).join('');
-  callAi({ action: 'limits' }).then((d) => { ai = d; if ($('ai') && !$('ai').innerHTML) aiBox(); }).catch((e) => { if (e.code === 'no_access') { ai = { locked: true }; if ($('ai')) aiBox(); } }); // nobody has bought it yet, so this is most people
   $('pick').hidden = false; $('go').onclick = run; $('league').onchange = () => { $('out').innerHTML = ''; $('status').textContent = ''; };
 }
 if ($('go')) start().catch((e) => { console.error(e); $('status').textContent = e.message; });

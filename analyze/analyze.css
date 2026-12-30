@@ -18,5 +18,3 @@ h1{margin:0;font-size:clamp(34px,5vw,44px)}main h2{font-size:26px;margin:30px 0 
 .tag{font-weight:600;color:var(--warn)}.ok{border-left:4px solid var(--good);padding-left:12px}
 .how{margin-top:36px;border-top:1px solid var(--line)}.how p{max-width:66ch}
 @media(max-width:480px){.wide{display:none}}
-.ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:14px}.ai{border-left:4px solid var(--brand);padding:2px 0 2px 16px;margin-top:18px}.ai h2{margin:0}.ai p{margin:8px 0 0}.ai ol{margin:10px 0 0;padding-left:22px}.ai li{margin:8px 0}
-.lock{border:1px dashed var(--line);border-radius:10px;padding:12px 16px;margin-top:16px;color:var(--muted)}.lock b{color:var(--ink)}
