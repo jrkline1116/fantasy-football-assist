@@ -53,3 +53,7 @@ test('the player you would start is never the one you are told to drop', () => {
   const L = base(); L.me[1].status = 'QUESTIONABLE'; L.free = [P('Free Rb', 'RB', 'GGG', null, 12)];
   const r = analyze(L, X); for (const f of r.finds) if (f.drop) assert.ok(!r.lineup.some((p) => p.id === f.drop.id), f.drop.name);
 });
+test('a better free quarterback is not cover for a questionable running back', () => {
+  const L = base(); L.me[1].status = 'QUESTIONABLE'; L.me[5].proj = 2; L.free = [P('Free Qb', 'QB', 'GGG', null, 40), P('Free Rb', 'RB', 'GGG', null, 8)];
+  assert.equal(of(analyze(L, X), 'plan')[0].pickup.name, 'Free Rb');
+});
