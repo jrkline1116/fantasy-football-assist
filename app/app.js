@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.6"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.7"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -45,7 +45,7 @@ if (!CONFIGURED) {
 }
 // A tool page that sent someone here to add a team gets them back afterward. Kept on the device because
 // the ESPN extension finishes in a new tab. Short-lived, so an abandoned try doesn't redirect them later.
-const TOOLS = ["analyze", "box-scores", "defense", "handcuffs", "injury", "league-history", "points-to-win", "weather"];
+const TOOLS = ["analyze", "ask", "box-scores", "defense", "handcuffs", "injury", "league-history", "points-to-win", "weather"];
 function setReturn(to) { try { if (TOOLS.includes(to)) localStorage.setItem("ffa-return", JSON.stringify({ to, at: Date.now() })); else localStorage.removeItem("ffa-return"); } catch { /* ignore */ } }
 function takeReturn() { try { const r = JSON.parse(localStorage.getItem("ffa-return") || "null"); localStorage.removeItem("ffa-return"); return r && TOOLS.includes(r.to) && Date.now() - r.at < 20 * 60000 ? r.to : null; } catch { return null; } }
 function readHash() {

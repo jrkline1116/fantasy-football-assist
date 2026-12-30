@@ -60,7 +60,7 @@ export function draw(r) {
 }
 
 /* ---------- loading ---------- */
-let acct, data, ai = null; // ai: { left } for people in the AI test, otherwise null
+let acct, data, ai = null; // ai: { left } for people who have the AI, { locked } for everyone else, null if it can't be reached
 const json = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
 async function siteData() {
   if (data) return data;
@@ -79,11 +79,12 @@ async function callAi(body) {
 }
 function aiBox(note = '') {
   if (!ai) return;
+  if (ai.locked) { $('ai').innerHTML = '<div class="lock"><b>The AI\'s take is coming soon.</b> It explains these moves and adds the latest injury reports. It\'ll be a paid extra. Everything below is free.</div>'; return; }
   const n = ai.left; $('ai').innerHTML = `<div class="ask"><button type="button" class="btn" id="aiGo"${n ? '' : ' disabled'}>Get the AI's take</button><span class="sub">${n ? `${n} left today` : 'None left today. More tomorrow.'}</span></div><p class="sub" role="status">${esc(note)}</p>`;
   $('aiGo').onclick = async () => {
     const team = $('league').value; $('aiGo').disabled = true; $('aiGo').textContent = 'Thinking…';
     try {
-      const d = await callAi({ action: 'analyze', teamId: team }); ai.left = d.left; if ($('league').value !== team) return;
+      const d = await callAi({ action: 'analyze', teamId: team, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); ai.left = d.left; if ($('league').value !== team) return;
       $('out').innerHTML = `<div id="ai">${drawAi(d.ai, d.r)}</div>${draw(d.r)}`;
     } catch (e) { console.error(e); if (e.left != null) ai.left = e.left; if (e.code === 'daily_limit') ai.left = 0; if ($('ai')) aiBox(e.message); }
   };
@@ -102,7 +103,7 @@ async function start() {
   const { leagues } = await call({ action: 'linkedLeagues', everyTeam: true });
   if (!leagues.length) { $('status').innerHTML = '<a href="../app/#link=analyze">Add your team</a> to use this page. ESPN and Sleeper leagues work.'; return; }
   $('league').innerHTML = leagues.map((l) => `<option value="${esc(l.teamId)}">${esc(l.league)}: ${esc(l.team)}</option>`).join('');
-  callAi({ action: 'limits' }).then((d) => { ai = d; if ($('ai') && !$('ai').innerHTML) aiBox(); }).catch(() => {}); // most people aren't in the AI test, and see nothing
+  callAi({ action: 'limits' }).then((d) => { ai = d; if ($('ai') && !$('ai').innerHTML) aiBox(); }).catch((e) => { if (e.code === 'no_access') { ai = { locked: true }; if ($('ai')) aiBox(); } }); // nobody has bought it yet, so this is most people
   $('pick').hidden = false; $('go').onclick = run; $('league').onchange = () => { $('out').innerHTML = ''; $('status').textContent = ''; };
 }
 if ($('go')) start().catch((e) => { console.error(e); $('status').textContent = e.message; });
