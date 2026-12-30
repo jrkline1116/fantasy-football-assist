@@ -56,7 +56,7 @@ async function send(question) {
 
 // For everyone who doesn't have it: what it does, with a real example, and that it isn't open yet.
 function locked(signIn) {
-  $('gate').replaceChildren(el('section', { className: 'lock' }, el('h2', { textContent: 'Coming soon' }), el('p', { textContent: 'Ask will be a paid extra, and it isn\'t open yet. Every other tool on the site is free.' }),
+  $('gate').replaceChildren(el('section', { className: 'lock' }, el('h2', { textContent: 'Coming soon' }), el('p', { textContent: 'Ask isn\'t open yet. Every other tool on the site is ready to use.' }),
     el('p', {}, el('b', { textContent: 'You\'ll be able to ask things like:' })), el('ul', {}, ...TRIES.map((t) => el('li', { textContent: t }))),
     el('p', {}, el('a', { href: '../analyze/', textContent: 'Try Analyze' }), ' for free lineup and pickup suggestions.'), signIn ? el('p', { className: 'muted' }, 'Already have it? ', el('a', { href: '../app/#link=ask', textContent: 'Sign in' })) : null));
 }
