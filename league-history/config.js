@@ -6,7 +6,7 @@ window.FLH_CONFIG = {
   BMC_URL: "https://buymeacoffee.com/jrkline1116",
   // Chrome Web Store page of the shared "Fantasy Assist: ESPN Connect" extension (it lives in the
   // fantasy-injury-tracker repo, chrome-extension/ folder). Leave blank to hide that option.
-  ESPN_EXTENSION_URL: "",
+  ESPN_EXTENSION_URL: "https://chromewebstore.google.com/detail/mccoeigmcgkmalmhhbjdcbadmnepodfo",
 
   // Google AdSense. Leave blank and no ads load.
   // ADSENSE_CLIENT: your publisher ID, like "ca-pub-1234567890123456" (AdSense → Account → Account information).

@@ -7,7 +7,7 @@ window.FIT_CONFIG = {
   VAPID_PUBLIC_KEY: "BLf3wYH1baNKqHvMoRUOXPY72oIukRSG7BOwcEs686YVT0VtgWWiCbothyG7FoQywvbENZcNtAu-G9ingvAiNHo",
   BMC_URL: "https://buymeacoffee.com/jrkline1116",
   // Chrome Web Store page of the "ESPN Connect" extension (chrome-extension/ folder). Leave blank to hide that option.
-  ESPN_EXTENSION_URL: "",
+  ESPN_EXTENSION_URL: "https://chromewebstore.google.com/detail/mccoeigmcgkmalmhhbjdcbadmnepodfo",
   // Google AdSense (website only; never shown in the Play app). Leave blank to keep ads off.
   // ADSENSE_CLIENT looks like "ca-pub-1234567890123456"; ADSENSE_SLOT is the display ad unit's number, like "1234567890".
   ADSENSE_CLIENT: "",
