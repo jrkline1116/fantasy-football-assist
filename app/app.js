@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.3"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.4"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -513,7 +513,7 @@ function alertRows(s) {
     <div class="setting"><div class="top"><span class="t">Points to Win</span><input type="checkbox" class="switch" data-ptw="auto" aria-label="Points to Win" ${s.ptw?.auto ? "checked" : ""}></div>
       <div class="hint">When one side of your matchup is finished, sent when the last players tie it, take the lead or lose it, and when it's final. ESPN and Sleeper leagues.</div></div>`;
 }
-/* After linking a league, or from the banner: pick alerts right away instead of finding out later what was on. */
+/* Opened from the "Your league alerts are off" banner. */
 function chooseDlg(title) {
   S.choosing = title;
   openDlg(`<div id="chooser">${chooser()}</div>`);
@@ -800,11 +800,13 @@ function iosNextStepsDlg(title) {
     <div class="actions"><button class="btn" data-act="closeDlg">Got it</button></div>`);
 }
 async function afterLink(r, label) {
+  const had = S.teams.some((t) => t.id === r.teamId);   // linked before: this only refreshed its login
   await refresh(true);
   if (r.teamId) {
     S.activeTeam = r.teamId; localStorage.setItem("fit-team", r.teamId);
     closeDlg(); location.hash = "teams"; render();
-    chooseDlg(label === "Team" ? "Team claimed" : `${label} linked`);
+    // show their team first; the banner on that screen offers the alert choices if everything is off
+    toast(label === "Team" ? "Team added" : had ? `${label} updated` : `${label} linked`, had ? "It was already linked, so this refreshed its saved login." : "Your roster stays in sync automatically.");
   } else {
     S.pendingJoin = r.inviteCode; joinDlg("We couldn't tell which team is yours. Pick it below.");
   }
