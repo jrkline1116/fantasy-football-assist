@@ -183,7 +183,13 @@
       const m = avg(by, (x) => x.plus), s = sd(by.map((x) => x.plus)) || 1;
       by.sort((a, b) => b.plus - a.plus).forEach((x, i) => { x.rank = i + 1; x.grade = letter((x.plus - m) / s); if (T[x.k]) T[x.k].draft = x; });
       const pickOf = Object.fromEntries(picks.map((x) => [x.p, x]));
-      const redo = all.map((x) => ({ ...x, val: val(x.pos, x.pts) })).sort((a, b) => b.val - a.val).slice(0, N).map((x) => ({ ...x, was: pickOf[x.p] || null }));
+      // the whole draft again, best season first: as many players at each position as this league really drafted,
+      // ordered by points above that position's replacement level (below it counts too, so late rounds stay in order)
+      const quota = {}, took = {}; for (const x of picks) quota[x.pos] = (quota[x.pos] || 0) + 1;
+      const pool = all.filter((x) => x.pos).map((x) => ({ ...x, over: x.pts - (repl[x.pos] ?? 0) })).sort((a, b) => b.over - a.over || b.pts - a.pts);
+      const inn = new Set(pool.filter((x) => (took[x.pos] = (took[x.pos] || 0) + 1) <= (quota[x.pos] || 0)));
+      for (const x of pool) { if (inn.size >= picks.length) break; if (["RB", "WR", "TE"].includes(x.pos)) inn.add(x); }   // stands in for a pick whose position is unknown
+      const redo = pool.filter((x) => inn.has(x)).slice(0, picks.length).map((x, i) => { const was = pickOf[x.p] || null; return { ...x, adp: i + 1, rd: Math.floor(i / N) + 1, was, move: was ? was.i - (i + 1) : null }; });
       const fresh = picks.filter((x) => !x.pk.kp && core(x));
       draft = { auction, by, redo,
         steals: [...fresh].sort((a, b) => b.plus - a.plus).slice(0, 6), busts: [...fresh].sort((a, b) => a.plus - b.plus).slice(0, 6), keepers: raw.some((p) => p.kp) };
