@@ -70,6 +70,7 @@ function points(x, sc) {
   return l[c.rec] * s(53, 0) + (l[c.recYds] + l[c.rushYds]) / 10 + 6 * (l[c.recTd] + l[c.rushTd]) + l[c.passYds] / 25 + l[c.passTd] * s(4, 4) + l[c.int] * s(20, -2);
 }
 
+const ORDER = [0, 1, 2, 4, 6, 3, 5, 23, 7, 16, 17];
 /* ---------- everything together ---------- */
 // x: { stats, defense, backs, now }
 export function analyze(L, x) {
@@ -83,37 +84,45 @@ export function analyze(L, x) {
   const qbs = mainQbs(x.stats), lines = seasonLines(x.stats);
   const nowTotal = r1(starting.reduce((s, p) => s + usable(p), 0)), best = bestLineup(L.slots, movable, pinned);
   const lastCall = L.lastWeek != null && L.week >= L.lastWeek;
-  const recent = (p) => { const l = lines[`${norm(p.name)}|${p.pos}`]; if (!l) return null; const r = l.slice(-4); return { games: r.length, pts: r1(avg(r.map((y) => points(y, L.scoring)))), snap: Math.round(avg(r.filter((y) => y.snap != null).map((y) => y.snap)) ?? 0) || null, opps: r1(avg(r.map((y) => y.opps))) }; };
+  const recent = (p) => { const l = lines[`${norm(p.name)}|${p.pos}`]; if (!l) return null; const r = l.filter((y) => p.pos !== 'QB' || y.snap >= 50).slice(-4); if (!r.length) return null; return { games: r.length, pts: r1(avg(r.map((y) => points(y, L.scoring)))), snap: Math.round(avg(r.filter((y) => y.snap != null).map((y) => y.snap)) ?? 0) || null, opps: r1(avg(r.map((y) => y.opps))) }; };
   const matchup = (p) => {
     if (!p.opp || p.pos !== 'D/ST') return null;
     const split = vsOffense(p.opp, x.defense, qbs, L.scoring), qb = L.qbs[p.opp]?.name ?? null, mine = split.find((s) => norm(s.qb) === norm(qb)), other = split.filter((s) => s !== mine && s.games >= 2);
-    return { qb, mine: mine ?? null, other, all: r1(split.reduce((s, y) => s + y.avg * y.games, 0) / split.reduce((s, y) => s + y.games, 0)), otherStatus: Object.fromEntries(other.map((o) => [o.qb, Object.entries(L.qbStatus).find(([n]) => norm(n) === norm(o.qb))?.[1] ?? null])) };
+    return { qb, mine: mine ?? null, other, all: split.length ? r1(split.reduce((s, y) => s + y.avg * y.games, 0) / split.reduce((s, y) => s + y.games, 0)) : null, otherStatus: Object.fromEntries(other.map((o) => [o.qb, Object.entries(L.qbStatus).find(([n]) => norm(n) === norm(o.qb))?.[1] ?? null])) };
   };
   const show = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, opp: p.opp, home: p.home, at: p.at, proj: p.proj, status: p.status, bye: p.bye, own: p.own, waivers: p.waivers, recent: recent(p), matchup: matchup(p) });
 
   // 1. lineup changes: pair each player coming in with the one going out
-  const outgoing = starting.filter((p) => !best.ids.has(p.id)), incoming = best.picks.filter((k) => k.p.slot === 20);
-  const left = [...outgoing].sort((a, b) => usable(a) - usable(b));
-  for (const k of [...incoming].sort((a, b) => usable(b.p) - usable(a.p))) {
-    const i = Math.max(0, left.findIndex((p) => p.pos === k.p.pos)), out = left.splice(i, 1)[0];
+  const outgoing = starting.filter((p) => !best.ids.has(p.id) && !(p.pos === 'D/ST' && !p.bye)), incoming = best.picks.filter((k) => k.p.slot === 20 && !(k.p.pos === 'D/ST' && starting.some((p) => p.pos === 'D/ST' && !p.bye)));
+  const left = [...outgoing].sort((a, b) => usable(a) - usable(b)), same = (k) => left.findIndex((p) => p.pos === k.p.pos), pairs = [];
+  const queue = [...incoming].sort((a, b) => usable(b.p) - usable(a.p));
+  for (const pass of [1, 2]) for (const k of queue) { // same position first, then whoever is left
+    if (pairs.some((x) => x.k === k)) continue;
+    const i = same(k); if (i >= 0 || pass === 2) pairs.push({ k, out: left.splice(Math.max(0, i), 1)[0] });
+  }
+  for (const { k, out } of pairs) {
     const gain = r1(usable(k.p) - (out ? usable(out) : 0));
     const why = !out ? 'empty' : out.bye ? 'bye' : isOut(out) ? 'out' : 'better';
     if (why === 'better' && gain < 1) continue;
-    add('swap', { in: show(k.p), out: out ? show(out) : null, gain, why, close: why === 'better' && gain < 2 });
+    const a = recent(k.p), b = out && recent(out);
+    add('swap', { in: show(k.p), out: out ? show(out) : null, gain, why, close: why === 'better' && gain < 2, form: why === 'better' && a && b && b.pts - a.pts >= 3 });
   }
   for (const p of left) if ((isOut(p) || p.bye) && !started(p)) add('hole', { out: show(p) });
 
   // 2. a plan for every questionable starter
   const plan = best.picks.map((k) => k.p), doubts = plan.filter((p) => isQ(p) && !started(p)).sort((a, b) => a.at - b.at);
   const drops = () => bench.filter((p) => !best.ids.has(p.id) && !started(p)).sort((a, b) => usable(a) - usable(b));
+  const used = new Set(), cut = new Set();
   for (const q of doubts) {
-    const rest = movable.filter((p) => p.id !== q.id), slot = best.picks.find((k) => k.p.id === q.id).slot, known = q.at - INACTIVES;
+    const rest = movable.filter((p) => p.id !== q.id), known = q.at - INACTIVES;
     const swapFor = (pool) => { const b = bestLineup(L.slots, pool, pinned), fresh = b.picks.filter((k) => !best.ids.has(k.p.id)); return fresh.length ? { p: fresh[0].p, total: b.total } : null; };
     // anyone in the lineup who has kicked off by then is set, so only later games can still be swapped in
     const late = swapFor(rest.filter((p) => best.ids.has(p.id) || p.at > known)), any = swapFor(rest);
-    const adds = free.filter((p) => p.at > known && !isQ(p)).map((p) => ({ p, s: swapFor([...rest.filter((y) => best.ids.has(y.id)), p]) })).filter((y) => y.s?.p.id === y.p.id).sort((a, b) => b.s.total - a.s.total);
+    const adds = free.filter((p) => p.at > known && !isQ(p) && !used.has(p.id)).map((p) => ({ p, s: swapFor([...rest.filter((y) => best.ids.has(y.id)), p]) })).filter((y) => y.s?.p.id === y.p.id).sort((a, b) => b.s.total - a.s.total);
     const add1 = adds[0]?.p ?? null, better = add1 && add1.proj > (late?.p.proj ?? 0) + 1 ? add1 : null;
-    add('plan', { q: show(q), slot, known, late: late ? show(late.p) : null, early: any && (!late || any.p.id !== late.p.id) ? show(any.p) : null, pickup: better ? show(better) : null, drop: better ? (drops().find((p) => p.id !== late?.p.id && p.id !== any?.p.id) ?? null) : null });
+    const drop = better ? drops().find((p) => !cut.has(p.id) && p.id !== any?.p.id) ?? null : null;
+    if (better) { used.add(better.id); if (drop) cut.add(drop.id); }
+    add('plan', { q: show(q), known, late: late ? show(late.p) : null, early: any && (!late || any.p.id !== late.p.id) ? show(any.p) : null, pickup: better ? show(better) : null, drop: drop ? show(drop) : null });
   }
 
   // 3. pickups that beat what you'd start
@@ -121,16 +130,21 @@ export function analyze(L, x) {
   for (const p of free) {
     if (p.proj < 3) continue;
     const b = bestLineup(L.slots, [...movable, p], pinned), gain = r1(b.total - best.total);
-    if (!b.ids.has(p.id) || gain < 1) continue;
-    const over = plan.find((y) => !b.ids.has(y.id)) ?? null, d = over && ['QB', 'TE', 'K', 'D/ST'].includes(p.pos) && over.pos === p.pos ? over : drops()[0];
+    if (!b.ids.has(p.id) || gain < 1 || p.pos === 'D/ST') continue; // defenses have their own card
+    const over = plan.find((y) => !b.ids.has(y.id)) ?? null, d = over && ['K', 'D/ST'].includes(p.pos) && over.pos === p.pos ? over : drops()[0];
     got.push({ in: show(p), over: over && show(over), drop: d ? show(d) : null, gain });
   }
   const seen = {};
   for (const g of got.sort((a, b) => b.gain - a.gain)) { seen[g.in.pos] = (seen[g.in.pos] ?? 0) + 1; if (seen[g.in.pos] <= 2) add('pickup', g); }
 
-  // 4. defenses: yours and the best free ones, with who they really face
-  const mineD = me.filter((p) => p.pos === 'D/ST' && !p.bye), freeD = free.filter((p) => p.pos === 'D/ST').sort((a, b) => b.proj - a.proj).slice(0, 4);
-  if (mineD.length) add('defense', { mine: mineD.map((p) => ({ ...show(p), starting: p.slot === 16 })), free: freeD.map(show) });
+  // 4. defenses: projection first. When two are within 1.5 points, what teams scored against this quarterback decides.
+  const mineD = me.filter((p) => p.pos === 'D/ST' && !p.bye), lockD = mineD.some((p) => started(p) && p.slot === 16);
+  if (mineD.length && !lockD) {
+    const vs = (d) => (d.matchup?.mine?.games >= 2 ? d.matchup.mine.avg : d.matchup?.all ?? 0), rank = (a, b) => (Math.abs(a.proj - b.proj) <= 1.5 ? vs(b) - vs(a) : b.proj - a.proj);
+    const mine = mineD.filter((p) => !started(p)).map((p) => ({ ...show(p), starting: p.slot === 16 })).sort(rank), pick = mine[0];
+    const others = free.filter((p) => p.pos === 'D/ST').map(show).filter((d) => d.proj >= pick.proj + 1.5 || (d.proj >= pick.proj - 0.5 && d.matchup?.mine?.games >= 3 && vs(d) >= vs(pick) + 3)).sort(rank).slice(0, 2);
+    add('defense', { mine, pick: pick.id, change: !pick.starting, free: others });
+  }
 
   // 5. pass catchers whose quarterback has changed
   for (const p of [...starting, ...bench].filter((y) => ['WR', 'TE'].includes(y.pos) && !y.bye && !isOut(y))) {
@@ -153,5 +167,5 @@ export function analyze(L, x) {
   const keep = finds.filter((f) => f.kind !== 'stash').map((f) => (f.kind === 'stash!' ? { ...f, kind: 'stash' } : f));
   const opp = L.opp.map(dress).filter((p) => ![20, 21].includes(p.slot));
   return { league: L.league, week: L.week, myTeam: L.myTeam, oppTeam: L.oppTeam, lastCall, total: nowTotal, best: best.total, oppTotal: opp.length ? r1(opp.reduce((s, p) => s + usable(p), 0)) : null,
-    started: pinned.length, finds: keep, lineup: best.picks.map((k) => ({ slot: k.slot, ...show(k.p) })) };
+    started: pinned.length, finds: keep, lineup: best.picks.map((k) => ({ slot: k.slot, ...show(k.p) })).sort((a, b) => ORDER.indexOf(a.slot) - ORDER.indexOf(b.slot)) };
 }
