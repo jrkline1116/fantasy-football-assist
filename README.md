@@ -23,6 +23,7 @@ The header and footer HTML is repeated in every page. When a tool moves in, upda
 
 - `.github/workflows/update-defense.yml`: Monday, Tuesday and Friday mornings
 - `.github/workflows/update-handcuffs.yml`: Tuesday and Friday mornings
+- `.github/workflows/update-weather.yml`: every morning
 - `.github/workflows/measure-live-speed.yml`: temporary live-stat timing test for Points to Win
 
 These need Settings > Actions > General > Workflow permissions set to "Read and write".
@@ -46,7 +47,7 @@ These need Settings > Actions > General > Workflow permissions set to "Read and 
 
 ## Weather Assist
 
-`weather/` reads the schedule from `defense/data/defense.json` and loads forecasts live from the National Weather Service in the visitor's browser. No data job or key. Each season, check the `STADIUMS` list in `weather.js` for moves, and add international and other neutral-site games to `NEUTRAL`.
+`weather/` uses no ESPN data for signed-out visitors, so it can carry ads. `scripts/build_schedule.py` writes `data/schedule.json` from nflverse, and forecasts load live from the National Weather Service in the visitor's browser. No key. Each season, check the `STADIUMS` list in `weather.js` for moves. Neutral-site games are picked up from nflverse and show no forecast; add ones in the US to `NEUTRAL`. Signed-in people see players from their linked leagues here, so show ads only to signed-out visitors.
 
 ## Problem alerts
 

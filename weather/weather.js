@@ -1,4 +1,4 @@
-// Weather Assist. Schedule: ../defense/data/defense.json. Forecasts: National Weather Service,
+// Weather Assist. Schedule: data/schedule.json, from nflverse (scripts/build_schedule.py). Forecasts: National Weather Service,
 // loaded live in the visitor's browser (free, no key, US only, about 7 days ahead).
 
 // roof: open, dome (always indoors), retractable, canopy (fixed roof, open sides).
@@ -37,9 +37,46 @@ export const STADIUMS = {
   TEN: ['Nissan Stadium', 'Nashville, TN', 36.1665, -86.7713, 'open'],
   WSH: ['Northwest Stadium', 'Landover, MD', 38.9076, -76.8645, 'open'],
 };
-// ESPN game id -> stadium row, for games not at the home team's stadium. Use null for a
-// game outside the US, where the National Weather Service has no forecast.
+// Games with a "site" in the schedule aren't at the home team's stadium. They show no forecast unless
+// they're listed here as game id -> stadium row. The National Weather Service only covers the US.
 export const NEUTRAL = {};
+
+// Full name and badge color. The nickname is the last word.
+const TEAMS = {
+  ARI: ['Arizona Cardinals', '#97233f'],
+  ATL: ['Atlanta Falcons', '#a71930'],
+  BAL: ['Baltimore Ravens', '#241773'],
+  BUF: ['Buffalo Bills', '#00338d'],
+  CAR: ['Carolina Panthers', '#006a9b'],
+  CHI: ['Chicago Bears', '#0b162a'],
+  CIN: ['Cincinnati Bengals', '#b83200'],
+  CLE: ['Cleveland Browns', '#4a2410'],
+  DAL: ['Dallas Cowboys', '#003594'],
+  DEN: ['Denver Broncos', '#0a2343'],
+  DET: ['Detroit Lions', '#006aa8'],
+  GB: ['Green Bay Packers', '#203731'],
+  HOU: ['Houston Texans', '#03202f'],
+  IND: ['Indianapolis Colts', '#002c5f'],
+  JAX: ['Jacksonville Jaguars', '#00616e'],
+  KC: ['Kansas City Chiefs', '#c8102e'],
+  LAC: ['Los Angeles Chargers', '#0069a8'],
+  LAR: ['Los Angeles Rams', '#003594'],
+  LV: ['Las Vegas Raiders', '#2b2f33'],
+  MIA: ['Miami Dolphins', '#00757c'],
+  MIN: ['Minnesota Vikings', '#4f2683'],
+  NE: ['New England Patriots', '#002244'],
+  NO: ['New Orleans Saints', '#6b5a2e'],
+  NYG: ['New York Giants', '#0b2265'],
+  NYJ: ['New York Jets', '#125740'],
+  PHI: ['Philadelphia Eagles', '#004c54'],
+  PIT: ['Pittsburgh Steelers', '#2b2b2b'],
+  SEA: ['Seattle Seahawks', '#002a5c'],
+  SF: ['San Francisco 49ers', '#aa0000'],
+  TB: ['Tampa Bay Buccaneers', '#b20a0a'],
+  TEN: ['Tennessee Titans', '#0c2340'],
+  WSH: ['Washington Commanders', '#5a1414'],
+};
+const short = (t) => TEAMS[t][0].split(' ').pop();
 
 import { account, hasSession, myPlayers, signInUrl } from '../account.js?v=4';
 
@@ -127,7 +164,7 @@ function getJson(url, tries = 3) {
 const pointFor = (s) => getJson(`${NWS}/points/${s.lat},${s.lon}`).then((p) => p.properties);
 
 function stadiumFor(g) {
-  const row = g.id in NEUTRAL ? NEUTRAL[g.id] : STADIUMS[g.home];
+  const row = NEUTRAL[g.id] ?? (g.site ? null : STADIUMS[g.home]);
   if (!row) return null;
   const [name, city, lat, lon, roof] = row;
   return { name, city, lat, lon, roof };
@@ -155,10 +192,11 @@ function icon(w) {
 
 function wxCell(g) {
   const s = stadiumFor(g), w = state.wx.get(g.id);
-  if (!s) return '<span class="msg">Outside the US, no forecast available</span>';
+  if (!s) return '<span class="msg">Neutral site, no forecast available</span>';
   if (s.roof === 'dome') return '<span class="msg"><b>Indoors</b>Weather won\'t matter</span>';
   if (!w) return '<span class="msg">Loading forecast…</span>';
   if (w.error) return '<span class="msg">Forecast didn\'t load. Open the game to try again.</span>';
+  if (g.tbd) return '<span class="msg">Forecast available once the kickoff time is set</span>';
   if (w.later) return `<span class="msg">Forecast available from ${time(Date.parse(g.date) - 6.5 * 24 * HOUR, { weekday: 'short', month: 'short', day: 'numeric' })}</span>`;
   const label = s.roof === 'retractable' ? ROOF.retractable : w.level ? w.why.join(', ') : LEVEL[0];
   return `${icon(w)}<span class="temp">${deg(w.temp)}</span>
@@ -205,12 +243,12 @@ async function loadMine() {
 }
 
 function rowHtml(g) {
-  const T = state.data.teams, s = stadiumFor(g);
-  const logo = (t) => `<img src="${esc(T[t].logo)}" alt="" width="30" height="30" loading="lazy">`;
+  const s = stadiumFor(g);
+  const badge = (t) => `<span class="badge" style="background:${TEAMS[t][1]}">${t}</span>`;
   return `<li><button type="button" class="game" data-id="${g.id}">
-    <span class="logos">${logo(g.away)}${logo(g.home)}</span>
-    <span class="who"><b>${esc(T[g.away].short)} at ${esc(T[g.home].short)}</b>
-      <small>${state.sort === 'worst' ? time(g.date, { weekday: 'short' }) + ' ' : ''}${time(g.date, { hour: 'numeric', minute: '2-digit' })} · ${esc(s?.name ?? 'Neutral site')}</small></span>
+    <span class="badges" aria-hidden="true">${badge(g.away)}${badge(g.home)}</span>
+    <span class="who"><b>${short(g.away)} at ${short(g.home)}</b>
+      <small>${g.tbd ? 'Time not set' : (state.sort === 'worst' ? time(g.date, { weekday: 'short' }) + ' ' : '') + time(g.date, { hour: 'numeric', minute: '2-digit' })} · ${esc(s?.name ?? g.site)}</small></span>
     <span class="wx">${wxCell(g)}</span>${mineLine(g)}</button></li>`;
 }
 
@@ -234,14 +272,14 @@ function render() {
     return;
   }
   const days = new Map();
-  for (const g of games) { const d = time(g.date, { weekday: 'long', month: 'long', day: 'numeric' }); days.set(d, [...(days.get(d) ?? []), g]); }
+  for (const g of games) { const d = g.tbd ? 'Day and time not set yet' : time(g.date, { weekday: 'long', month: 'long', day: 'numeric' }); days.set(d, [...(days.get(d) ?? []), g]); }
   $('games').innerHTML = [...days].map(([d, gs]) => `<section><h2>${d}</h2><ul class="games">${gs.map(rowHtml).join('')}</ul></section>`).join('');
 }
 
 async function loadGame(g) {
   const s = stadiumFor(g);
   if (!s || s.roof === 'dome') return;
-  if (Date.parse(g.date) - Date.now() > 6.5 * 24 * HOUR) { state.wx.set(g.id, { later: true }); return; }
+  if (g.tbd || Date.parse(g.date) - Date.now() > 6.5 * 24 * HOUR) { state.wx.set(g.id, { later: true }); return; }
   try {
     const p = await pointFor(s);
     const hours = gameHours((await getJson(p.forecastHourly)).properties.periods, Date.parse(g.date));
@@ -267,17 +305,18 @@ async function showWeek(week) {
 }
 
 async function openGame(id) {
-  const g = state.data.schedule.find((x) => x.id === id), T = state.data.teams, s = stadiumFor(g), dlg = $('detail');
-  const head = `<h2 id="dTitle">${esc(T[g.away].name)} at ${esc(T[g.home].name)}</h2>
-    <p class="muted">${time(g.date, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${s ? `<br>${esc(s.name)}, ${esc(s.city)}` : ''}</p>`;
+  const g = state.data.schedule.find((x) => x.id === id), s = stadiumFor(g), dlg = $('detail');
+  const head = `<h2 id="dTitle">${TEAMS[g.away][0]} at ${TEAMS[g.home][0]}</h2>
+    <p class="muted">${g.tbd ? 'Day and time not set yet' : time(g.date, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${s ? `${esc(s.name)}, ${esc(s.city)}` : esc(g.site)}</p>`;
   const put = (html) => { if (dlg.dataset.id === id) $('dBody').innerHTML = head + html; };
   dlg.dataset.id = id;
   put('<p>Loading forecast…</p>');
   if (!dlg.open) dlg.showModal();
-  if (!s) return put('<p>This game is outside the US, so there is no National Weather Service forecast for it.</p>');
+  if (!s) return put('<p>This game isn\'t at the home team\'s stadium, so we don\'t have a forecast for it.</p>');
   if (s.roof === 'dome') return put('<p><b>This stadium is fully enclosed.</b> Weather won\'t affect the game.</p>');
   if (!state.wx.get(id)?.hours) { await loadGame(g); render(); }
   const w = state.wx.get(id);
+  if (g.tbd) return put('<p>The NFL hasn\'t set this game\'s day and time yet. The forecast shows up once it does.</p>');
   if (w.later) return put('<p>Hourly forecasts reach about 7 days ahead. Check back closer to the game.</p>');
   if (w.error) return put('<p>The National Weather Service didn\'t respond. Close this and try again in a minute.</p>');
 
@@ -319,7 +358,7 @@ async function main() {
   $('mine').onchange = (e) => { if (e.target.id === 'onlyMine') { state.onlyMine = e.target.checked; render(); $('onlyMine')?.focus(); } };
   $('detail').onclick = (e) => { if (e.target === $('detail') || e.target.closest('.close')) $('detail').close(); };
   try {
-    const r = await fetch(`../defense/data/defense.json?v=${Math.floor(Date.now() / HOUR)}`);
+    const r = await fetch(`data/schedule.json?v=${Math.floor(Date.now() / HOUR)}`);
     if (!r.ok) throw new Error(r.status);
     state.data = await r.json();
   } catch { $('games').innerHTML = '<p class="msg">The schedule didn\'t load. Refresh the page to try again.</p>'; return; }
