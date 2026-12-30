@@ -123,5 +123,42 @@
       Object.assign(s, { draft: { type: "snake", teams: N, picks }, rost, tx, pl: Object.fromEntries([...refd].map((p) => [p, pl[p]])), ...(faab ? { faab: true } : {}), mv: 1 });
     }
   }
-  root.FLHDemo = { demoLeague };
+  // Made-up weekly lineups and player points for one demo season (same shape as the server's season detail)
+  function demoDetail(L, year) {
+    const s = L.seasons.find((x) => x.year === year);
+    let seed = 900 + year;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 5; i++) rnd();
+    const slots = [[1, ["QB"]], [2, ["RB"]], [3, ["WR"]], [1, ["TE"]], [1, ["RB", "WR", "TE"]], [1, ["K"]], [1, ["D/ST"]]];
+    const keys = s.teams.map((t) => t.key), base = { QB: 17, RB: 10, WR: 10, TE: 7, K: 8, "D/ST": 7 }, lvl = {};
+    s.draft.picks.forEach((p) => { lvl[p.p] = base[s.pl[p.p][1]] * (1.45 - 0.75 * (p.n / s.draft.picks.length)) * (0.6 + rnd() * 0.8); });
+    for (const p of Object.keys(s.pl)) lvl[p] ??= base[s.pl[p][1]] * (0.35 + rnd() * 0.75);
+    const have = Object.fromEntries(keys.map((k) => [k, new Set(s.draft.picks.filter((p) => p.k === k).map((p) => p.p))]));
+    const weeks = [...new Set(s.games.map((g) => g.week))].sort((a, b) => a - b), lu = {}, tot = {};
+    const tx = [...s.tx].sort((a, b) => a.w - b.w); let ti = 0;
+    for (const w of weeks) {
+      for (; ti < tx.length && tx[ti].w <= w; ti++) {
+        const t = tx[ti];
+        if (t.t === "trade") { const [a, b] = t.sides; a.get.forEach((p) => { have[b.k].delete(p); have[a.k].add(p); }); b.get.forEach((p) => { have[a.k].delete(p); have[b.k].add(p); }); }
+        else { t.add.forEach((p) => have[t.k].add(p)); t.drop.forEach((p) => have[t.k].delete(p)); }
+      }
+      const pts = Object.fromEntries(Object.keys(s.pl).map((p) => [p, Math.max(0, lvl[p] * (0.3 + rnd() * 1.4))]));
+      lu[w] = keys.map((k) => {
+        const g = s.games.find((x) => x.week === w && (x.a === k || x.b === k)); if (!g) return null;
+        const left = [...have[k]].map((p) => ({ p, pos: s.pl[p][1], v: lvl[p] * (0.8 + rnd() * 0.4) })).sort((a, b) => b.v - a.v), st = [];
+        for (const [n, pos] of slots) for (let i = 0; i < n; i++) { const j = left.findIndex((x) => pos.includes(x.pos)); if (j >= 0) st.push(left.splice(j, 1)[0].p); }
+        // scale the starters so they add up to the score this team really had
+        const want = g.a === k ? g.as : g.bs, f = want / (st.reduce((a, p) => a + pts[p], 0) || 1);
+        st.forEach((p) => { pts[p] = Math.round(pts[p] * f * 100) / 100; });
+        return [...st.map((p) => [p, 1, pts[p]]), ...left.map((x) => [x.p, 0, Math.round(pts[x.p] * 100) / 100])];
+      });
+      for (const p of Object.keys(pts)) tot[p] = (tot[p] || 0) + pts[p];
+    }
+    const n = {}, pr = {};
+    for (const p of Object.keys(tot).sort((a, b) => tot[b] - tot[a])) { const pos = s.pl[p][1]; pr[p] = [Math.round(tot[p] * 10) / 10, (n[pos] = (n[pos] || 0) + 1)]; }
+    const str = (k) => s.draft.picks.filter((p) => p.k === k).slice(0, 9).reduce((a, p) => a + lvl[p.p] * (0.6 + rnd() * 0.8), 0);
+    const proj = Object.fromEntries(keys.map((k) => [k, str(k)]).sort((a, b) => b[1] - a[1]).map(([k], i) => [k, i + 1]));
+    return { v: 1, year, final: s.complete, slots, keys, lu, per: {}, proj, projBy: "espn", pr, pl: s.pl };
+  }
+  root.FLHDemo = { demoLeague, demoDetail };
 })(typeof window !== "undefined" ? window : globalThis);

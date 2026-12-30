@@ -62,6 +62,7 @@
     busy: false,
   };
   const TABS = [["overview", "Overview"], ["standings", "All-Time Standings"], ["teams", "Teams"], ["h2h", "Head-to-Head"], ["records", "Record Book"], ["seasons", "Seasons"]];
+  const SUMMARY_TAB = ["summary", "Season Summary"];
   const MOVE_TABS = [["rosters", "Rosters"], ["drafts", "Drafts"], ["moves", "Trades & Waivers"]];
 
   /* ---------------- small UI helpers ---------------- */
@@ -82,6 +83,9 @@
   const shortName = (k) => { const n = name(k); const p = n.split(/\s+/); return p.length > 1 && n.length > 10 ? `${p[0]} ${p[1][0]}.` : n; };
   const leagueKey = (L) => L.slug;
   const shareUrl = (L) => location.origin + location.pathname + "#" + L.slug;
+  // The summary's own link has a page that gives chats a preview, then sends people here
+  const teamIdx = (year, k) => S.league.seasons.find((s) => s.year === year)?.teams.findIndex((t) => S.canon(t.key) === k) ?? -1;
+  const summaryUrl = (L, year, k) => { const i = k ? teamIdx(year, k) : -1; return new URL("season/", location.origin + location.pathname.replace(/[^/]*$/, "")).href + `#${L.slug}/${year}${i >= 0 ? `/${i + 1}` : ""}`; };
 
   /* ---------------- routing ---------------- */
   const SLUG_RE = /^[A-Za-z0-9]{8,16}$/;
@@ -98,13 +102,16 @@
       return { landing: true };
     }
     if (raw === "demo") return { demo: true };
-    const [sl, tab] = raw.split("/");
-    if (SLUG_RE.test(sl)) return { slug: sl, tab: tab || null };
+    const [sl, tab, yr, tm] = raw.split("/");
+    const sum = tab === "summary" ? { year: Number(yr) || null, team: Number(tm) || null, view: /^[a-z]+$/.test(tm || "") ? tm : null } : null;
+    if (sl === "demo") return { demo: true, tab, sum };
+    if (SLUG_RE.test(sl)) return { slug: sl, tab: tab || null, sum };
     return { landing: true };
   }
   function setHash(L) {
-    const h = "#" + L.slug;
-    if (location.hash !== h) history.replaceState(null, "", location.pathname + h);
+    const i = S.tab === "summary" && S.sTeam ? teamIdx(S.sYear, S.sTeam) : -1;
+    const h = "#" + L.slug + (S.tab === "summary" && S.sYear ? `/summary/${S.sYear}${i >= 0 && S.sView === "teams" ? `/${i + 1}` : S.sView && S.sView !== "top" ? `/${S.sView}` : ""}` : "");
+    if (location.hash !== h) history.replaceState(history.state, "", location.pathname + h);
   }
 
   /* ---------------- ads (Google AdSense, only when config.js has a publisher ID) ---------------- */
@@ -136,13 +143,15 @@
     if (CFG.BMC_URL) $("bmc").href = CFG.BMC_URL;
     setupAds();
     const r = readHash();
+    S.pendingSum = r.sum || null; S.pendingTab = r.tab || null;
     if (r.demo || window.FLH_PREVIEW) return openLeague(FLHDemo.demoLeague());
-    if (r.slug) { S.pendingTab = r.tab; return openSlug(r.slug); }
+    if (r.slug) return openSlug(r.slug);
     renderLanding();
   }
   window.addEventListener("hashchange", () => {
     const r = readHash();
-    if (r.slug && r.slug !== S.league?.slug) { S.pendingTab = r.tab; return openSlug(r.slug); }
+    if (r.slug && r.slug !== S.league?.slug) { S.pendingTab = r.tab; S.pendingSum = r.sum; return openSlug(r.slug); }
+    if (r.sum && S.league && (r.slug || "demo") === S.league.slug) { S.tab = "summary"; applySum(r.sum); render(); return window.scrollTo(0, 0); }
     if (r.demo && S.league?.slug !== "demo") return openLeague(FLHDemo.demoLeague());
     if (r.landing && !S.pendingEspn && S.league) { S.league = null; renderLanding(); }
     if (S.pendingEspn) renderLanding();
@@ -263,7 +272,8 @@
       const r = await api("refresh", { slug: L.slug, ...(cr || {}) });
       if (r.needLogin) { S.busy = false; render(); return askEspnLogin(); }
       keepCreds(L.slug, creds, remember);
-      S.busy = false; replaceLeague(fromServer(r)); toast("Up to date"); fetchMoves();
+      S.busy = false; for (const k of Object.keys(DET)) if (k.startsWith(L.slug + ":") && !DET[k].d?.final) delete DET[k];
+      replaceLeague(fromServer(r)); toast("Up to date"); fetchMoves();
     } catch (e) {
       S.busy = false; render();
       if (e.private) return askEspnLogin(e.message);
@@ -304,15 +314,14 @@
     S.prefs = { h2hPlayoffs: true, ...store.get(`flha:prefs:${leagueKey(L)}`, {}) };
     S.tab = "overview"; S.minSeasons = null; S.selMgr = null; S.openOpp = null; S.selYear = null; S.selWeek = null;
     S.dYear = null; S.mvYear = "all"; S.mvMgr = ""; S.mvAll = false; S.rYear = null; S.rMgr = ""; S.back = [];
-    if (S.pendingTab && [...TABS, ...MOVE_TABS].some(([k]) => k === S.pendingTab)) S.tab = S.pendingTab;
-    S.pendingTab = null; S.trAll = false;
-    recompute(); setHash(L); render();
-    window.scrollTo(0, 0);
+    if (S.pendingTab && [...TABS, SUMMARY_TAB, ...MOVE_TABS].some(([k]) => k === S.pendingTab)) S.tab = S.pendingTab;
+    S.pendingTab = null; S.trAll = false; S.sYear = null; S.sView = null; S.sTeam = null; S.sRace = null; sumMemo = null;
+    recompute(); if (S.pendingSum) applySum(S.pendingSum); S.pendingSum = null; render(); window.scrollTo(0, 0);
   }
   function recompute() {
     const ed = currentEdits(S.league.edits);
     S.stats = FLHStats.compute(S.league.seasons, { aliases: ed.aliases, names: ed.names, h2hPlayoffs: S.prefs.h2hPlayoffs });
-    S.canon = canonIn(ed.aliases);
+    S.canon = canonIn(ed.aliases); sumMemo = null;
   }
   const savePrefs = () => store.set(`flha:prefs:${leagueKey(S.league)}`, S.prefs);
 
@@ -472,10 +481,23 @@
     lines.push("", "All-time standings, head-to-head records, the record book, every draft, roster and trade. Opens on any phone, no login.");
     return lines.join("\n");
   }
+  // The summary's message: a few lines worth arguing about
+  function summaryText(k) {
+    const m = summaryModel(); if (!m) return `${S.league.leagueName}: ${S.sYear} season summary.`;
+    const say = (title, f) => { const a = m.awards.find((x) => x.title === title); return a ? f(name(a.k), a) : null; };
+    if (k && m.T[k]) {
+      const t = m.T[k], aw = m.awards.filter((a) => a.k === k).slice(0, 4);
+      return [`${name(k)}'s ${m.year} season in ${S.league.leagueName}`, `${t.rank === 1 && m.complete ? "🏆 Champion" : `📊 ${m.complete ? "Finished" : "Now"} ${ord(t.rank)} of ${m.N}`}, ${rec(t.row.w, t.row.l, t.row.t)}, ${f1(t.avgAll)} points a week`,
+        ...(t.draft ? [`📋 Draft grade: ${t.draft.grade}`] : []), ...aw.map((a) => `${a.icon} ${a.title}`), "", "See the whole league's summary, no login needed."].join("\n");
+    }
+    return [`${S.league.leagueName}: the ${m.year} season summary${m.complete ? "" : " (so far)"} is here.`, m.complete ? `🏆 Champion: ${name(m.list[0].k)}` : `🥇 On top: ${name(m.list[0].k)}`, `💪 No. 1 in the power rankings: ${name(m.power[0].k)}`,
+      say("Points king", (n, a) => `🔥 Points king: ${n}`), say("Unluckiest", (n) => `🌧️ Unluckiest: ${n}`), say("Best draft", (n) => `📋 Best draft, looking back: ${n}`), say("Points left on the bench", (n) => `🪑 Most points left on the bench: ${n}`),
+      "", "Tap your team for your own stats: draft grade, luck, best pickup and more. Opens on any phone, no login."].filter((x) => x != null).join("\n");
+  }
   function shareParts() {
-    const url = shareUrl(S.league);
-    const text = ($("shareMsg")?.value ?? shareDefault()).trim();
-    const subject = `${S.league.leagueName} · league history`;
+    const sm = S.shareSum, url = sm ? summaryUrl(S.league, S.sYear, sm.k) : shareUrl(S.league);
+    const text = ($("shareMsg")?.value ?? (sm ? summaryText(sm.k) : shareDefault())).trim();
+    const subject = sm ? `${S.league.leagueName} · ${S.sYear} season summary` : `${S.league.leagueName} · league history`;
     return { url, text, subject, msg: `${text}\n\n${url}` };
   }
   // Some share targets (Discord, X, Facebook…) keep only the link and drop the message text.
@@ -483,11 +505,12 @@
   async function copyForShare(msg) {
     try { await navigator.clipboard.writeText(msg); toast("Message copied too. If the app shows only the link, paste the message."); } catch { /* clipboard blocked: share still works */ }
   }
-  function shareDlg() {
-    const { url, subject } = shareParts(), text = shareDefault(), msg = `${text}\n\n${url}`;
+  function shareDlg(sum = null) {
+    closeDlg(); $("dlgBody").innerHTML = ""; S.shareSum = sum;
+    const { url, subject, text, msg } = shareParts();
     const enc = encodeURIComponent;
-    openDlg(`<h3>Share ${esc(S.league.leagueName)}</h3>
-      <p class="sub">Anyone with the link sees the whole league history on any phone or computer${S.league.isPrivate ? ", no ESPN login needed" : ""}. Edit the message if you like.</p>
+    openDlg(`<h3>Share ${sum ? `the ${S.sYear} season summary` : esc(S.league.leagueName)}</h3>
+      <p class="sub">Anyone with the link sees ${sum ? "the summary and " : ""}the whole league history on any phone or computer${S.league.isPrivate ? ", no ESPN login needed" : ""}. Edit the message if you like.</p>
       <label class="f" for="shareMsg">Message</label>
       <textarea id="shareMsg" rows="8" class="sharemsg">${esc(text)}</textarea>
       <div class="shareurl"><input type="text" readonly value="${esc(url)}" aria-label="League link" onclick="this.select()"><button class="btn small ghost" data-act="shareCopyLink">Copy link</button></div>
@@ -498,7 +521,7 @@
         <a class="btn ghost" id="shareSms" href="sms:?&body=${enc(msg)}">Text</a>
         <button class="btn ghost" data-act="messenger" data-src="share">Messenger</button>
       </div>
-      <p class="sub" style="margin-top:10px">Tip: posting it in your league's group chat works best. The link opens straight to your league.</p>`);
+      <p class="sub" style="margin-top:10px">Tip: posting it in your league's group chat works best. The link opens straight to ${sum ? "the summary" : "your league"}.</p>`);
   }
 
   /* ---------------- talk smack ---------------- */
@@ -630,11 +653,12 @@
   /* ---------------- in-page navigation with Back ---------------- */
   // Jumps between tabs (tap a name → roster, tap a year → season...) remember where you were.
   // Tapping a tab at the top starts fresh. The phone/browser back gesture works too.
-  const NAV_KEYS = ["tab", "selMgr", "openOpp", "selYear", "selWeek", "dYear", "dView", "mvYear", "mvMgr", "rYear", "rMgr"];
-  const TAB_LABEL = Object.fromEntries([...TABS, ...MOVE_TABS]);
+  const NAV_KEYS = ["tab", "selMgr", "openOpp", "selYear", "selWeek", "dYear", "dView", "mvYear", "mvMgr", "rYear", "rMgr", "sYear", "sView", "sTeam", "sRace"];
+  const TAB_LABEL = Object.fromEntries([...TABS, SUMMARY_TAB, ...MOVE_TABS]);
   function navLabel(v) {
     if (v.tab === "teams" && v.selMgr) return `${name(v.selMgr)}'s team page`;
     if (v.tab === "seasons" && v.selYear) return `the ${v.selYear} season`;
+    if (v.tab === "summary" && v.sYear) return v.sView === "teams" && v.sTeam ? `${name(v.sTeam)}'s ${v.sYear} season` : `the ${v.sYear} summary`;
     if (v.tab === "rosters") return v.rMgr ? `${name(v.rMgr)}'s ${v.rYear} roster` : `${v.rYear ?? ""} rosters`.trim();
     if (v.tab === "moves" && v.mvMgr) return `${name(v.mvMgr)}'s trades and pickups`;
     if (v.tab === "drafts" && v.dYear) return `the ${v.dYear} draft`;
@@ -666,15 +690,64 @@
   /* ---------------- league views ---------------- */
   function render() {
     if (!S.league) return renderLanding();
-    const tabs = hasMoveData() || S.league.movesPending ? [...TABS, ...MOVE_TABS] : TABS;
+    const base = [TABS[0], SUMMARY_TAB, ...TABS.slice(1)];
+    const tabs = hasMoveData() || S.league.movesPending ? [...base, ...MOVE_TABS] : base;
     if (!tabs.some(([k]) => k === S.tab)) S.tab = "overview";
     $("tabs").innerHTML = tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k}" data-act="tab" data-tab="${k}">${l}</button>`).join("");
     $("hdrActions").innerHTML = `
       ${S.league.platform !== "demo" ? `<button class="btn small" data-act="share" title="Share this league's link"><span>Share</span> 🔗</button>` : ""}
       <button class="btn ghost small" data-act="managers" title="Rename or merge managers"><span>Managers</span> ✎</button>
       <button class="btn ghost small" data-act="switch" title="Open another league"><span>Switch</span> ⇄</button>`;
-    const v = { overview: vOverview, standings: vStandings, teams: vTeams, h2h: vH2H, records: vRecords, seasons: vSeasons, rosters: vRosters, drafts: vDrafts, moves: vMoves }[S.tab];
+    const v = { overview: vOverview, standings: vStandings, teams: vTeams, h2h: vH2H, records: vRecords, seasons: vSeasons, rosters: vRosters, drafts: vDrafts, moves: vMoves, summary: vSummary }[S.tab];
     $("main").innerHTML = backBar() + head() + v();
+    setHash(S.league);
+  }
+
+  /* ----- Season Summary tab (numbers: lib/flh-summary.js, page: summary.js) ----- */
+  const DET = {};        // "slug:year" -> { d, busy, err, needLogin }
+  let sumMemo = null, sumView = null;
+  function applySum(x) {
+    const years = S.stats.years;
+    S.sYear = years.includes(x.year) ? x.year : years[years.length - 1];
+    const t = x.team ? S.league.seasons.find((s) => s.year === S.sYear)?.teams[x.team - 1] : null;
+    S.sTeam = t ? S.canon(t.key) : null; S.sRace = S.sTeam; S.sView = t ? "teams" : x.view || null;
+  }
+  function summaryModel() {
+    const e = DET[`${S.league.slug}:${S.sYear}`], src = S.league.seasons.find((s) => s.year === S.sYear);
+    if (sumMemo && sumMemo.y === S.sYear && sumMemo.d === e?.d && sumMemo.src === src) return sumMemo.m;
+    const m = FLHSummary.build({ src, st: S.stats.seasons.find((s) => s.year === S.sYear), stats: S.stats, canon: S.canon, detail: e?.d || null });
+    sumMemo = { y: S.sYear, d: e?.d, src, m };
+    return m;
+  }
+  async function loadDetail(slug, year) {
+    const id = `${slug}:${year}`; if (DET[id]) return;
+    if (slug === "demo") { DET[id] = { d: FLHDemo.demoDetail(S.league, year) }; return; }
+    DET[id] = { busy: true };
+    let r = null, err = null;
+    try {
+      // a league linked to your account can use the ESPN login saved there; everyone else gets the saved copy
+      if (via()[slug]) r = await linkedCall("detail", { slug, year, teamId: via()[slug] }).catch(() => null);
+      r ||= await api("detail", { slug, year, ...(savedCreds(slug) || {}) });
+    } catch (e) { err = e.message; }
+    DET[id] = { d: r?.detail || null, needLogin: !!r?.needLogin, err };
+    if (S.league?.slug === slug && S.tab === "summary" && S.sYear === year) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  }
+  function vSummary() {
+    const years = S.stats.years;
+    if (!years.includes(S.sYear)) S.sYear = years[years.length - 1];
+    const id = `${S.league.slug}:${S.sYear}`;
+    loadDetail(S.league.slug, S.sYear);
+    const e = DET[id], m = summaryModel();
+    if (S.sTeam && m && !m.T[S.sTeam]) S.sTeam = S.sRace = null;
+    sumView ||= FLHSummaryView({ esc, f1, f2, rec, ord, name, ptag, card });
+    const src = S.league.seasons.find((s) => s.year === S.sYear);
+    const note = e?.busy ? `<p class="tipbox"><span class="spin inline" aria-hidden="true"></span> Loading lineups and player points. The first time takes a few seconds.</p>`
+      : m?.hasDetail ? (S.league.movesPending && !src.draft ? movesNote() : "")
+      : e?.needLogin ? `<p class="tipbox">Draft grades, lineups and position rankings show up after someone in the league opens this page with the league linked to their account, or uses <b>Update this season</b> with their ESPN login.</p>`
+      : e?.err ? `<p class="tipbox">Couldn't load lineups and player points, so some sections are missing. Try again in a few minutes.</p>`
+      : `<p class="tipbox">${S.league.platform === "espn" ? "ESPN keeps weekly lineups from 2018 on, so" : "Player points weren't available for this season, so"} draft grades and lineup sections aren't shown for ${S.sYear}.</p>`;
+    return `<div class="syear"><h2>Season summary</h2><select id="sumYear" aria-label="Season">${[...years].reverse().map((y) => `<option value="${y}"${y === S.sYear ? " selected" : ""}>${y}</option>`).join("")}</select></div>
+      ${sumView(m, { team: S.sTeam, race: S.sRace, view: S.sView, back: S.back.length > 0, note })}`;
   }
 
   function head() {
@@ -687,7 +760,7 @@
       ${S.showShare && L.platform !== "demo" ? `<div class="sharebox"><div><b>Saved.</b> Send this link to your league. It opens right to this page on any phone or computer${L.isPrivate ? ", no ESPN login needed" : ""}.
         <div class="shareurl"><input type="text" id="shareUrl" readonly value="${esc(shareUrl(L))}" aria-label="Share link"><button class="btn small" data-act="share">${navigator.share ? "Share" : "Copy link"}</button></div></div>
         <button class="btn ghost small" data-act="hideShare" aria-label="Dismiss">✕</button></div>` : ""}
-      ${live && !["records", "drafts", "rosters"].includes(S.tab) ? `<p class="tipbox">The ${live.year} season is in progress. Its finished games count toward records, points, and head-to-head, but not toward finishes or titles until it's over.</p>` : ""}`;
+      ${live && !["records", "drafts", "rosters", "summary"].includes(S.tab) ? `<p class="tipbox">The ${live.year} season is in progress. Its finished games count toward records, points, and head-to-head, but not toward finishes or titles until it's over.</p>` : ""}`;
   }
 
   function vOverview() {
@@ -718,6 +791,7 @@
         <div class="kpi"><div class="v num">${Math.round(games).toLocaleString()}</div><div class="l">Regular-season games</div></div>
         <div class="kpi"><div class="v num">${champs.size}</div><div class="l">Different champions</div></div>
       </div>
+      <div class="sumpromo"><div><b>The ${st.years[st.years.length - 1]} season summary</b><span>Awards, power rankings, regraded drafts, lineup decisions and a recap for every manager.</span></div><button class="btn small" data-act="gotoSummary" data-year="${st.years[st.years.length - 1]}">Open it</button></div>
       <h2>Trophy room</h2>
       <p class="sub" style="margin-top:-4px">Tap a name for that team's roster. Tap a year for the whole season.</p>
       <div class="scroll"><table>
@@ -976,7 +1050,7 @@
     const gc = (lab, x, cls) => x ? card(lab, `<span class="num">${f2(x.my)}</span>`, `${esc(name(x.me))} · ${when(x)} vs ${esc(name(x.op))}`, cls) : "";
     const mc = (lab, x) => x ? card(lab, `<span class="num">${f2(x.ws - x.ls)}</span>`, `${esc(name(x.win))} ${f1(x.ws)}–${f1(x.ls)} ${esc(name(x.lose))} · ${when(x)}`) : "";
     return `<div class="chips" role="group" aria-label="Season">${[...st.years].reverse().map((y) => `<button class="chip" aria-pressed="${y === S.selYear}" data-act="selYear" data-y="${y}">${y}</button>`).join("")}</div>
-      <p class="sub">${esc(s.leagueName || "")} · ${s.teamCount} teams${s.complete ? "" : " · in progress"}</p>
+      <p class="sub">${esc(s.leagueName || "")} · ${s.teamCount} teams${s.complete ? "" : " · in progress"} · <button class="linkbtn" data-act="gotoSummary" data-year="${s.year}">See the ${s.year} season summary</button></p>
 
       <h2>${s.complete ? "Final standings" : "Standings so far"}</h2>
       <div class="scroll"><table>
@@ -1518,7 +1592,13 @@
             <div class="actions" style="margin:0 0 10px"><button class="btn small" data-act="smack" data-ctx="h2h" data-a="${esc(A)}" data-b="${esc(B)}">🗣 Talk smack</button></div>
             <div class="scroll"><table>${[...c.games].reverse().map((g) => gameLine(g, A)).join("")}</table></div>`);
         }
-        case "share": return shareDlg();
+        case "share": return S.league.platform === "demo" ? toast("This is the demo league. Load your own to share it.") : shareDlg(S.tab === "summary" ? {} : null);
+        case "sumShareTeam": return S.league.platform === "demo" ? toast("This is the demo league. Load your own to share it.") : shareDlg({ k: a.dataset.k });
+        case "sumView": { if (!$("snav") || a.dataset.v === "top") return go({ sView: a.dataset.v, sTeam: null }); S.sView = a.dataset.v; S.sTeam = null; const y = window.scrollY; render();
+          const n = $("snav"), top = n ? n.getBoundingClientRect().top + window.scrollY - (document.querySelector("header")?.offsetHeight || 0) - 8 : 0; return window.scrollTo(0, Math.min(y, Math.max(0, top))); }
+        case "sumTeam": go({ sView: "teams", sTeam: a.dataset.k, sRace: a.dataset.k }); return;
+        case "sumRace": { const y = window.scrollY, x = document.querySelector(".racebox")?.scrollLeft || 0; S.sRace = a.dataset.k; render(); window.scrollTo(0, y); const b = document.querySelector(".racebox"); if (b) b.scrollLeft = x; return; }
+        case "gotoSummary": return go({ tab: "summary", sYear: Number(a.dataset.year), sView: null, sTeam: null, sRace: null });
         case "smack": return smackDlg(a.dataset.ctx, { a: a.dataset.a, b: a.dataset.b, i: Number(a.dataset.i) });
         case "smackNext": return smackDlg(S.smack.ctx, S.smack.d, S.smack.i + 1);
         case "smackFlip": return smackDlg(S.smack.sm.flip.ctx, S.smack.sm.flip, 0);
@@ -1656,6 +1736,7 @@
     $("minSeasonsC").textContent = `${M.filter((m) => m.completeSeasons >= v).length} of ${M.length} managers`;
   });
   document.addEventListener("change", (e) => {
+    if (e.target.id === "sumYear") { S.sYear = Number(e.target.value); S.sRace = S.sTeam; return render(); }
     if (e.target.id === "minSeasons") {
       S.minSeasons = Number(e.target.value);
       const y = window.scrollY; render(); window.scrollTo(0, y); $("minSeasons")?.focus(); return;
