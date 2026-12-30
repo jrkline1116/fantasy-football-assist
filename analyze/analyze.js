@@ -11,32 +11,34 @@ const nm = (p) => `<b>${esc(p.name)}</b>`;
 
 // One row per player: projection and what he's done lately.
 function table(list) {
-  const row = ([p, up, note]) => `<tr${up ? ' class="up"' : ''}><td>${nm(p)} ${p.status ? `<span class="tag">${WORD[p.status] ?? esc(p.status)}</span>` : ''}<small>${note ? `${note} · ` : ''}${esc(p.pos)} ${p.bye ? 'bye week' : `${p.home ? 'vs' : 'at'} ${esc(p.opp)}, ${time(p.at)}`}</small></td><td>${f1(p.proj)}</td><td>${p.recent ? f1(p.recent.pts) : '–'}</td><td class="wide">${p.recent?.snap ? `${p.recent.snap}%` : '–'}</td></tr>`;
+  const row = ([p, up, note]) => `<tr${up ? ' class="up"' : ''}><td>${nm(p)} ${p.status ? `<span class="tag">${WORD[p.status] ?? esc(p.status)}</span>` : ''}<small>${note && note !== p.pos ? `${note} · ` : ''}${esc(p.pos)} ${p.bye ? 'bye week' : `${p.home ? 'vs' : 'at'} ${esc(p.opp)}, ${time(p.at)}`}</small></td><td>${f1(p.proj)}</td><td>${p.recent ? f1(p.recent.pts) : '–'}</td><td class="wide">${p.recent?.snap ? `${p.recent.snap}%` : '–'}</td></tr>`;
   return `<table class="ppl"><thead><tr><th scope="col">Player</th><th scope="col">Projected</th><th scope="col">Last 4 avg</th><th scope="col" class="wide">Snaps</th></tr></thead><tbody>${list.filter((x) => x[0]).map(row).join('')}</tbody></table>`;
 }
 const card = (title, body) => `<article class="card"><h3>${title}</h3>${body}</article>`;
 const claim = (p) => (p.waivers ? ' He\'s on waivers, so he needs a claim.' : '');
 
 const DRAW = {
-  swap: (f) => card(f.out ? `Start ${esc(f.in.name)} over ${esc(f.out.name)}` : `Start ${esc(f.in.name)} in your empty spot`, `<p>${{ out: `${esc(f.out?.name)} is ${WORD[f.out?.status] ?? 'out'}.`, bye: `${esc(f.out?.name)} is on a bye.`, empty: '', better: `Worth about ${f1(f.gain)} more projected points${f.close ? ', so it\'s close' : ''}.` }[f.why]}${f.form ? ` But ${esc(f.out.name)} has been scoring more lately, so go with your gut.` : ''}</p>${table([[f.in, true, 'Start'], [f.out, false, 'Sit']])}`),
+  swap: (f) => card(f.out ? `Start ${esc(f.in.name)} over ${esc(f.out.name)}` : `Start ${esc(f.in.name)} in your empty spot`, `<p>${{ out: `${esc(f.out?.name)} is ${WORD[f.out?.status] ?? 'out'}.`, bye: `${esc(f.out?.name)} is on a bye.`, empty: '', better: `Worth about ${f1(f.gain)} more projected points${f.close ? ', so it\'s close' : ''}.` }[f.why]}${f.form ? ` But ${esc(f.out.name)} has been scoring more lately, so this one is a coin flip.` : ''} Change it before ${time(f.by)}.</p>${table([[f.in, true, 'Start'], [f.out, false, 'Sit']])}`),
   hole: (f) => card(`Replace ${esc(f.out.name)}`, `<p>${f.out.bye ? 'He\'s on a bye' : `He's ${WORD[f.out.status] ?? 'out'}`} and nobody on your bench fits his spot. See pickups below.</p>`),
   plan(f) {
     const q = f.q, by = time(f.known); let s;
-    if (f.late) s = `If ${esc(q.name)} can't play, start ${nm(f.late)}. You can wait for the inactive list, about ${by}.`;
-    else s = `Nobody on your bench can fill in once the inactive list is out, about ${by}.`;
-    if (f.early) s += ` ${nm(f.early)} is a better fill-in, but his game starts ${time(f.early.at)}, so you'd have to choose before then.`;
-    if (f.pickup) s += ` For a backup you can wait on, pick up ${nm(f.pickup)}${f.drop ? ` and drop ${esc(f.drop.name)}` : ''}.${claim(f.pickup)}`;
+    if (f.late && !f.weak) s = `Start ${nm(f.late)}. You can wait for the inactive list, about ${by}.`;
+    else if (f.late) s = `The inactive list comes out about ${by}. By then the only bench player who could still fill in is ${esc(f.late.name)}, projected ${f1(f.late.proj)}.`;
+    else s = `The inactive list comes out about ${by}. By then nobody on your bench can still fill in.`;
+    if (f.early) s += ` ${nm(f.early)} is better, but he plays ${time(f.early.at)}, so you'd have to choose before then.`;
+    if (f.pickup) s += ` ${f.late && !f.weak ? 'A stronger backup' : 'To be covered'}: pick up ${nm(f.pickup)}${f.drop ? ` and drop ${esc(f.drop.name)}` : ''}.${f.moves ? ` He plays a different position, so move your other starters around to open a spot for him.` : ''}${claim(f.pickup)}`;
     return card(`If ${esc(q.name)} sits`, `<p>${s}</p>${table([[q, false, 'Questionable starter'], [f.late, false, 'Can wait'], [f.early, false, 'Plays earlier'], [f.pickup, true, 'Free agent']])}`);
   },
   pickup: (f) => card(`Pick up ${esc(f.in.name)}`, `<p>Projected to add ${f1(f.gain)} points${f.over ? ` by replacing ${esc(f.over.name)}` : ''}${f.drop ? `. Drop ${esc(f.drop.name)}` : ''}.${claim(f.in)}</p>${table([[f.in, true, `Free agent, on ${f.in.own}% of teams`], [f.over, false, 'Your starter']])}`),
   defense(f) {
     const line = (d) => { const m = d.matchup; if (!m?.qb) return ''; const team = esc(d.opp);
       let s = m.mine ? `Defenses average <b>${f1(m.mine.avg)}</b> against ${team} with ${esc(m.qb)} (${games(m.mine.games)})` : `${esc(m.qb)} hasn't been ${team}'s main quarterback in a game yet`;
-      if (m.other.length) s += `, and ${m.other.map((o) => `${f1(o.avg)} with ${esc(o.qb)} (${games(o.games)}${m.otherStatus[o.qb] ? `, now ${WORD[m.otherStatus[o.qb]] ?? ''}` : ''})`).join(' and ')}`;
+      const rest = m.other.slice(0, 2).map((o) => `${f1(o.avg)} against ${esc(o.qb)} (${games(o.games)}${m.otherStatus[o.qb] ? `, now ${WORD[m.otherStatus[o.qb]] ?? ''}` : ''})`);
+      if (rest.length) s += `${m.mine ? ', compared with ' : '. Defenses average '}${rest.join(' and ')}`;
       const back = m.other.find((o) => m.otherStatus[o.qb] === 'QUESTIONABLE');
       return `${s}.${back ? ` ${esc(back.qb)} is questionable, so check whether he's back before kickoff.` : ''}`; };
     const best = f.mine.find((d) => d.id === f.pick);
-    return card(f.change ? `Start the ${esc(best.name)}` : `Your defense: ${esc(best.name)}`, [...f.mine, ...f.free].map((d) => `<p>${nm(d)} ${d.home ? 'vs' : 'at'} ${esc(d.opp)}, projected ${f1(d.proj)}${f.free.includes(d) ? ' (free agent)' : ''}. ${line(d)}</p>`).join(''));
+    return card(f.change ? `Start the ${esc(best.name)}` : `Your defense: ${esc(best.name)}`, [...f.mine, ...f.free].map((d) => `<p>${nm(d)} ${d.home ? 'vs' : 'at'} ${esc(d.opp)}, projected ${f1(d.proj)}${f.free.includes(d) ? '. Free agent worth a look' : ''}. ${line(d)}</p>`).join(''));
   },
   qbchange: (f) => card(`${esc(f.p.name)} has a different quarterback`, `<p>${esc(f.qb)} is expected to start for ${esc(f.p.team)}. ${f.with.games ? `With him as the main passer, ${esc(f.p.name)} averages ${f1(f.with.pts)} points and ${f1(f.with.tgt)} targets (${games(f.with.games)}).` : `They haven't played a full game together this season.`} In his other ${games(f.without.games)}: ${f1(f.without.pts)} points and ${f1(f.without.tgt)} targets.</p>`),
   stash: (f) => card(`Stash ${esc(f.p.name)}`, `<p>He's next behind ${esc(f.behind)}${f.yours ? ', who you have' : ''}. Over the last two games ${esc(f.behind)} got ${f.leadShare}% of the backfield work and ${esc(f.p.name)} got ${f.share}%.${claim(f.p)}</p>`),

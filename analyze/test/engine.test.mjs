@@ -44,3 +44,12 @@ test('no stashes in the last week', () => {
   const backs = { teams: [{ backs: [{ name: 'R One', l2: 80, status: null }, { name: 'Next Man', l2: 20, status: null }] }] }, L = base(); L.free = [P('Next Man', 'RB', 'CCC', null, 2)];
   assert.equal(of(analyze(L, { ...X, backs }), 'stash').length, 1); L.lastWeek = 5; assert.equal(of(analyze(L, { ...X, backs }), 'stash').length, 0);
 });
+test('two questionable backs get backups that can both start', () => {
+  const L = base(); L.slots = [2, 2, 4, 23]; L.me = [P('Rb A', 'RB', 'CCC', 2, 16, { status: 'QUESTIONABLE' }), P('Rb B', 'RB', 'CCC', 2, 15, { status: 'QUESTIONABLE' }), P('Rb C', 'RB', 'CCC', 23, 14), P('Wr A', 'WR', 'CCC', 4, 12), P('Low', 'RB', 'EEE', 20, 1), P('Low 2', 'WR', 'AAA', 20, 1)];
+  L.free = [P('Free Wr', 'WR', 'GGG', null, 10), P('Free Wr 2', 'WR', 'GGG', null, 9.5), P('Free Rb', 'RB', 'GGG', null, 8)];
+  assert.deepEqual(of(analyze(L, X), 'plan').map((p) => p.pickup.name).sort(), ['Free Rb', 'Free Wr']);
+});
+test('the player you would start is never the one you are told to drop', () => {
+  const L = base(); L.me[1].status = 'QUESTIONABLE'; L.free = [P('Free Rb', 'RB', 'GGG', null, 12)];
+  const r = analyze(L, X); for (const f of r.finds) if (f.drop) assert.ok(!r.lineup.some((p) => p.id === f.drop.id), f.drop.name);
+});

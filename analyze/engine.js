@@ -105,25 +105,28 @@ export function analyze(L, x) {
     const why = !out ? 'empty' : out.bye ? 'bye' : isOut(out) ? 'out' : 'better';
     if (why === 'better' && gain < 1) continue;
     const a = recent(k.p), b = out && recent(out);
-    add('swap', { in: show(k.p), out: out ? show(out) : null, gain, why, close: why === 'better' && gain < 2, form: why === 'better' && a && b && b.pts - a.pts >= 3 });
+    add('swap', { by: Math.min(k.p.at, out?.at ?? Infinity), in: show(k.p), out: out ? show(out) : null, gain, why, close: why === 'better' && gain < 2, form: why === 'better' && a && b && b.pts - a.pts >= 3 });
   }
   for (const p of left) if ((isOut(p) || p.bye) && !started(p)) add('hole', { out: show(p) });
 
   // 2. a plan for every questionable starter
   const plan = best.picks.map((k) => k.p), doubts = plan.filter((p) => isQ(p) && !started(p)).sort((a, b) => a.at - b.at);
   const drops = () => bench.filter((p) => !best.ids.has(p.id) && !started(p)).sort((a, b) => usable(a) - usable(b));
-  const used = new Set(), cut = new Set();
-  for (const q of doubts) {
+  const cut = new Set(), keepers = new Set(), covers = [];
+  doubts.forEach((q, n) => {
     const rest = movable.filter((p) => p.id !== q.id), known = q.at - INACTIVES;
-    const swapFor = (pool) => { const b = bestLineup(L.slots, pool, pinned), fresh = b.picks.filter((k) => !best.ids.has(k.p.id)); return fresh.length ? { p: fresh[0].p, total: b.total } : null; };
+    const swapFor = (pool) => { const b = bestLineup(L.slots, pool, pinned), fresh = b.picks.filter((k) => !best.ids.has(k.p.id)); return fresh.length ? fresh[0].p : null; };
     // anyone in the lineup who has kicked off by then is set, so only later games can still be swapped in
-    const late = swapFor(rest.filter((p) => best.ids.has(p.id) || p.at > known)), any = swapFor(rest);
-    const adds = free.filter((p) => p.at > known && !isQ(p) && !used.has(p.id)).map((p) => ({ p, s: swapFor([...rest.filter((y) => best.ids.has(y.id)), p]) })).filter((y) => y.s?.p.id === y.p.id).sort((a, b) => b.s.total - a.s.total);
-    const add1 = adds[0]?.p ?? null, better = add1 && add1.proj > (late?.p.proj ?? 0) + 1 ? add1 : null;
-    const drop = better ? drops().find((p) => !cut.has(p.id) && p.id !== any?.p.id) ?? null : null;
-    if (better) { used.add(better.id); if (drop) cut.add(drop.id); }
-    add('plan', { q: show(q), known, late: late ? show(late.p) : null, early: any && (!late || any.p.id !== late.p.id) ? show(any.p) : null, pickup: better ? show(better) : null, drop: drop ? show(drop) : null });
-  }
+    const late = swapFor(rest.filter((p) => best.ids.has(p.id) || p.at > known)), any = swapFor(rest), early = any && any.id !== late?.id ? any : null;
+    // a pickup has to hold up if the questionable starters before him sit too, so two backups never fight for one spot
+    const gone = new Set(doubts.slice(0, n + 1).map((p) => p.id));
+    const worst = [...movable.filter((p) => !gone.has(p.id) && (best.ids.has(p.id) || p.at > known)), ...covers.filter((p) => p.at > known)], floor = bestLineup(L.slots, worst, pinned);
+    const top = free.filter((p) => p.at > known && !isQ(p) && !covers.includes(p)).map((p) => ({ p, b: bestLineup(L.slots, [...worst, p], pinned) })).filter((y) => y.b.ids.has(y.p.id)).sort((a, b) => b.b.total - a.b.total)[0];
+    const pickup = top && top.b.total - floor.total >= 1 ? top.p : null, drop = pickup ? drops().find((p) => !cut.has(p.id) && p.id !== early?.id && !keepers.has(p.id)) ?? null : null;
+    if (pickup) { covers.push(pickup); if (drop) cut.add(drop.id); } else if (late) keepers.add(late.id);
+    const weak = late && Math.max(early?.proj ?? 0, pickup?.proj ?? 0) - late.proj >= 4;
+    add('plan', { q: show(q), known, late: late ? show(late) : null, weak: !!weak, early: early ? show(early) : null, pickup: pickup ? show(pickup) : null, moves: !!pickup && !pickup.elig.includes(best.picks.find((k) => k.p.id === q.id).slot), drop: drop ? show(drop) : null });
+  });
 
   // 3. pickups that beat what you'd start
   const got = [];
@@ -131,11 +134,11 @@ export function analyze(L, x) {
     if (p.proj < 3) continue;
     const b = bestLineup(L.slots, [...movable, p], pinned), gain = r1(b.total - best.total);
     if (!b.ids.has(p.id) || gain < 1 || p.pos === 'D/ST') continue; // defenses have their own card
-    const over = plan.find((y) => !b.ids.has(y.id)) ?? null, d = over && ['K', 'D/ST'].includes(p.pos) && over.pos === p.pos ? over : drops()[0];
+    const over = plan.find((y) => !b.ids.has(y.id)) ?? null, d = over && ['K', 'D/ST'].includes(p.pos) && over.pos === p.pos ? over : drops().find((y) => !cut.has(y.id) && !keepers.has(y.id));
     got.push({ in: show(p), over: over && show(over), drop: d ? show(d) : null, gain });
   }
   const seen = {};
-  for (const g of got.sort((a, b) => b.gain - a.gain)) { seen[g.in.pos] = (seen[g.in.pos] ?? 0) + 1; if (seen[g.in.pos] <= 2) add('pickup', g); }
+  for (const g of got.sort((a, b) => b.gain - a.gain)) { seen[g.in.pos] = (seen[g.in.pos] ?? 0) + 1; if (seen[g.in.pos] <= (['RB', 'WR'].includes(g.in.pos) ? 2 : 1)) add('pickup', g); }
 
   // 4. defenses: projection first. When two are within 1.5 points, what teams scored against this quarterback decides.
   const mineD = me.filter((p) => p.pos === 'D/ST' && !p.bye), lockD = mineD.some((p) => started(p) && p.slot === 16);
