@@ -277,7 +277,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
 
   <section class="panel mine" id="mine" aria-label="Your backs">
     <div class="mine-top"><h2>Your backs</h2><label id="leaguePick" hidden>League <select></select></label></div>
-    <p class="hint" id="mineNote"><a href="../app/#link">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
+    <p class="hint" id="mineNote"><a href="../app/#link=handcuffs">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
     <ul class="plist" id="mineList"></ul>
   </section>
 
@@ -591,7 +591,7 @@ try {
   if (me) {
     $('mineNote').textContent = 'Checking your leagues…';
     const all = await linkedLeagues(me.sb);
-    if (!all.length) $('mineNote').innerHTML = '<a href="../app/#link">Link a league</a> to see the backup for each of your running backs.';
+    if (!all.length) $('mineNote').innerHTML = '<a href="../app/#link=handcuffs">Link a league</a> to see the backup for each of your running backs.';
     else {
       const sel = $('leaguePick').querySelector('select');
       sel.replaceChildren(...all.map((l) => new Option(leagueLabel(l, all), l.teamId)));
@@ -608,5 +608,6 @@ try {
 } catch (e) { console.error(e); $('mineNote').textContent = "Your leagues didn't load. Reload to try again."; }
 </script>
 
+  <script type="module" src="../teams.js?v=1"></script>
 </body>
 </html>

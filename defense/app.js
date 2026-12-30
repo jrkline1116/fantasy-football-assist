@@ -210,7 +210,7 @@ async function loadLeagues() {
     if (!me) return;
     note.textContent = 'Checking your leagues…';
     state.leagues = await acct.linkedLeagues(me.sb);
-    if (!state.leagues.length) { note.innerHTML = '<a href="../app/#link">Link a league</a> to mark taken defenses automatically.'; return; }
+    if (!state.leagues.length) { note.innerHTML = '<a href="../app/#link=defense">Link a league</a> to mark taken defenses automatically.'; return; }
     // null means never chosen: start with the first league that uses defenses. '' means they picked the manual list.
     if (state.league === null || (state.league && !currentLeague())) state.league = state.leagues.find((l) => l.players.some((p) => p.pos === 'DEF'))?.teamId ?? '';
     const sel = box.querySelector('select');
