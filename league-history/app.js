@@ -102,6 +102,9 @@
       return { landing: true };
     }
     if (raw === "demo") return { demo: true };
+    // From the /recap/ page: #recap/sleeper/<username or league ID> or #recap/espn/<league ID>
+    const rc = raw.match(/^recap\/(sleeper|espn)\/(.+)$/);
+    if (rc) { let v = ""; try { v = decodeURIComponent(rc[2]).trim().slice(0, 200); } catch { /* bad link */ } return { recap: { platform: rc[1], v } }; }
     const [sl, tab, yr, tm] = raw.split("/");
     const sum = tab === "summary" ? { year: Number(yr) || null, team: Number(tm) || null, view: /^[a-z]+$/.test(tm || "") ? tm : null } : null;
     if (sl === "demo") return { demo: true, tab, sum };
@@ -146,13 +149,27 @@
     S.pendingSum = r.sum || null; S.pendingTab = r.tab || null;
     if (r.demo || window.FLH_PREVIEW) return openLeague(FLHDemo.demoLeague());
     if (r.slug) return openSlug(r.slug);
+    if (r.recap) return startRecap(r.recap);
     renderLanding();
+  }
+  // Someone came for a season recap: load their league, then open on its Season Summary. The note lasts a day
+  // because a private ESPN league can take a trip through the extension, which comes back in a new tab.
+  function startRecap({ platform, v }) {
+    store.set("flha:recap", Date.now());
+    if (platform === "espn" && /^\d{3,12}$/.test(v)) return loadLeague("espn", v);
+    renderLanding(platform === "sleeper" ? { sleeperVal: v } : {});
+    if (platform === "sleeper" && v) { $("slu").scrollIntoView({ block: "center" }); document.querySelector('[data-act="sleeperGo"]').click(); }
+  }
+  function recapNext() {
+    if (Date.now() - store.get("flha:recap", 0) < 864e5) { S.pendingTab = "summary"; S.pendingSum = { year: null }; }
+    store.set("flha:recap", 0);
   }
   window.addEventListener("hashchange", () => {
     const r = readHash();
     if (r.slug && r.slug !== S.league?.slug) { S.pendingTab = r.tab; S.pendingSum = r.sum; return openSlug(r.slug); }
     if (r.sum && S.league && (r.slug || "demo") === S.league.slug) { S.tab = "summary"; applySum(r.sum); render(); return window.scrollTo(0, 0); }
     if (r.demo && S.league?.slug !== "demo") return openLeague(FLHDemo.demoLeague());
+    if (r.recap) return startRecap(r.recap);
     if (r.landing && !S.pendingEspn && S.league) { S.league = null; renderLanding(); }
     if (S.pendingEspn) renderLanding();
   });
@@ -177,7 +194,7 @@
     try {
       const L = fromServer(await linkedCall("load", { teamId }));
       store.set("flha:via", { ...via(), [L.slug]: teamId });
-      saveLocal(L); S.showShare = true; openLeague(L); fetchMoves();
+      saveLocal(L); S.showShare = true; recapNext(); openLeague(L); fetchMoves();
     } catch (e) { renderLanding({ notice: e.message }); }
   }
   async function showLinked() {
@@ -256,7 +273,7 @@
     try {
       const L = fromServer(await api("load", { platform, league, ...(creds || {}) }));
       keepCreds(L.slug, creds, opts.remember);
-      saveLocal(L); S.showShare = true; openLeague(L); fetchMoves();
+      saveLocal(L); S.showShare = true; recapNext(); openLeague(L); fetchMoves();
     } catch (e) {
       if (platform === "sleeper") return renderLanding({ sleeperErr: e.message, sleeperVal: league });
       renderLanding({ espnErr: e.message, espnVal: league, espnPrivate: e.private, espnHadCreds: !!creds?.espn_s2, s2: creds?.espn_s2, sw: creds?.swid });
@@ -777,7 +794,7 @@
       <div class="sub" style="margin:2px 0 0">${yrs[0]}–${yrs[yrs.length - 1]} · ${yrs.length} season${yrs.length === 1 ? "" : "s"} · ${L.platform === "espn" ? "ESPN" : L.platform === "sleeper" ? "Sleeper" : "Demo"}
       ${L.platform === "demo" ? "" : S.busy ? ` · <span class="muted">updating…</span>` : ` · updated ${ago(L.savedAt)}${L.isPrivate ? " · private ESPN league" : ""} · <button class="linkbtn" data-act="refresh">${L.isPrivate ? "Update this season" : "Refresh"}</button>`}</div></div></div>
       ${S.showShare && L.platform !== "demo" ? `<div class="sharebox"><div><b>Saved.</b> Send this link to your league. It opens right to this page on any phone or computer${L.isPrivate ? ", no ESPN login needed" : ""}.
-        <div class="shareurl"><input type="text" id="shareUrl" readonly value="${esc(shareUrl(L))}" aria-label="Share link"><button class="btn small" data-act="share">${navigator.share ? "Share" : "Copy link"}</button></div></div>
+        <div class="shareurl"><input type="text" id="shareUrl" readonly value="${esc(S.tab === "summary" && S.sYear ? summaryUrl(L, S.sYear) : shareUrl(L))}" aria-label="Share link"><button class="btn small" data-act="share">${navigator.share ? "Share" : "Copy link"}</button></div></div>
         <button class="btn ghost small" data-act="hideShare" aria-label="Dismiss">✕</button></div>` : ""}
       ${live && !["records", "drafts", "rosters", "summary"].includes(S.tab) ? `<p class="tipbox">The ${live.year} season is in progress. Its finished games count toward records, points, and head-to-head, but not toward finishes or titles until it's over.</p>` : ""}`;
   }
@@ -1695,7 +1712,7 @@
           try {
             const r = await FLHData.sleeperFindLeagues(v);
             $("sleeperOut").innerHTML = r.leagues.length
-              ? `<p class="sub" style="margin:12px 0 4px">${esc(r.user)}'s ${r.season} leagues:</p><div class="list">${r.leagues.map((l) => `<div class="item"><span><b>${esc(l.name)}</b><br><span class="sub">${esc(l.teams)} teams</span></span><button class="btn small" data-act="sleeperPick" data-id="${esc(l.id)}">Load history</button></div>`).join("")}</div>`
+              ? `<p class="sub" style="margin:12px 0 4px">${esc(r.user)}'s leagues:</p><div class="list">${r.leagues.map((l) => `<div class="item"><span><b>${esc(l.name)}</b><br><span class="sub">${esc(l.season)} · ${esc(l.teams)} teams</span></span><button class="btn small" data-act="sleeperPick" data-id="${esc(l.id)}">Load history</button></div>`).join("")}</div>`
               : `<p class="sub" style="margin-top:10px">No ${r.season} leagues found for that username.</p>`;
           } catch (err) { setErr(err.message, "sleeperErr"); }
           finally { a.disabled = false; a.textContent = "Find"; }
