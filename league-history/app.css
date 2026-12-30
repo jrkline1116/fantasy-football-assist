@@ -83,6 +83,8 @@ details.howto li{margin:4px 0;font-size:.93rem}
 .hero p{color:var(--muted);max-width:640px;margin:0}
 .connect{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:20px;align-items:start}
 .connect .panel{padding:18px}
+.ready{padding:20px;margin-top:20px;max-width:560px}
+.ready details.howto{margin-top:16px}
 .plat{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .plat .dot{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:700 .95rem var(--cond);color:#fff}
 .dot.sl{background:#1A2B3C}.dot.es{background:#C8102E}
