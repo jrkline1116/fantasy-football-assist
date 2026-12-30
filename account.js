@@ -12,14 +12,19 @@ const script = (src) => new Promise((ok, no) => {
 export const hasSession = () => { try { return Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch { return false; } };
 export const signInUrl = new URL('app/', root).href;
 
-// Resolves to { sb, user } or null when signed out.
-export async function account() {
-  if (!hasSession()) return null;
+// The connection itself, signed in or not. Only needed before sign-in, by the Add a league popup.
+export async function connect() {
   if (!client) {
     if (!window.FIT_CONFIG) await script(new URL('app/config.js', root).href);
     if (!window.supabase?.createClient) await script(LIB);
     client = window.supabase.createClient(window.FIT_CONFIG.SUPABASE_URL, window.FIT_CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: false } });
   }
+  return client;
+}
+// Resolves to { sb, user } or null when signed out.
+export async function account() {
+  if (!hasSession()) return null;
+  await connect();
   const { data } = await client.auth.getSession();
   return data.session ? { sb: client, user: data.session.user } : null;
 }

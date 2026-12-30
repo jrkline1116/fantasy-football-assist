@@ -256,7 +256,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
 <body>
 
 
-<header class="ffa-head"><a class="ffa-logo" href="../"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="../app/">Injury</a><a href="../defense/">Defense</a><a href="../handcuffs/" aria-current="page">Handcuff</a><a href="../points-to-win/">Points to Win</a><a href="../league-history/">League History</a><a href="../weather/">Weather</a><a href="../box-scores/">Box Scores</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a></nav></header>
+<header class="ffa-head"><a class="ffa-logo" href="../"><svg viewBox="0 0 76 52" aria-hidden="true"><path d="M2 26C14 6 28 2 38 2s24 4 36 24C62 46 48 50 38 50S14 46 2 26Z" fill="#f4f6f8"/><path d="M22 26h32M29 19v14M38 19v14M47 19v14" stroke="#d2352a" stroke-width="4.5" stroke-linecap="round"/></svg>Fantasy Football Assist</a><nav aria-label="Main"><a href="../app/">Injury</a><a href="../defense/">Defense</a><a href="../handcuffs/" aria-current="page">Handcuff</a><a href="../points-to-win/">Points to Win</a><a href="../league-history/">League History</a><a href="../weather/">Weather</a><a href="../box-scores/">Box Scores</a><a href="../analyze/">Analyze</a><a href="../ask/">Ask</a><a href="../guides/">Guides</a><a href="../#how-to">How to</a></nav></header>
 
 <div class="wrap" id="top">
   <header class="top">
@@ -277,7 +277,7 @@ dialog.detail::backdrop { background: rgba(10, 16, 22, .55); }
 
   <section class="panel mine" id="mine" aria-label="Your backs">
     <div class="mine-top"><h2>Your backs</h2><label id="leaguePick" hidden>League <select></select></label></div>
-    <p class="hint" id="mineNote"><a href="../app/#link">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
+    <p class="hint" id="mineNote"><a href="../app/#link=handcuffs">Link a league</a> to see the backup for each of your running backs, and whether he's available.</p>
     <ul class="plist" id="mineList"></ul>
   </section>
 
@@ -569,7 +569,7 @@ render();
 </script>
 <script type="module">
 // Your backs: for each running back you roster in a linked league, who's next and is he available.
-import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=3';
+import { account, linkedLeagues, leagueLabel, normName } from '../account.js?v=4';
 const $ = (id) => document.getElementById(id), nfl = (t) => ({ WAS: 'WSH', LA: 'LAR', JAC: 'JAX' }[t] ?? t);
 const key = (p) => `${normName(p.name)}|${nfl(p.team)}`;
 const backs = new Map(DATA.teams.flatMap((t) => [...t.backs, ...(t.out || [])].map((p) => [key(p), { p, t }])));
@@ -591,7 +591,7 @@ try {
   if (me) {
     $('mineNote').textContent = 'Checking your leagues…';
     const all = await linkedLeagues(me.sb);
-    if (!all.length) $('mineNote').innerHTML = '<a href="../app/#link">Link a league</a> to see the backup for each of your running backs.';
+    if (!all.length) $('mineNote').innerHTML = '<a href="../app/#link=handcuffs">Link a league</a> to see the backup for each of your running backs.';
     else {
       const sel = $('leaguePick').querySelector('select');
       sel.replaceChildren(...all.map((l) => new Option(leagueLabel(l, all), l.teamId)));
@@ -608,5 +608,6 @@ try {
 } catch (e) { console.error(e); $('mineNote').textContent = "Your leagues didn't load. Reload to try again."; }
 </script>
 
+  <script type="module" src="../teams.js?v=4"></script>
 </body>
 </html>

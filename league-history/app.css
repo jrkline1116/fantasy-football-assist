@@ -370,6 +370,7 @@ td.sm{width:34px;padding-left:0!important;padding-right:6px!important}
 .shero p{margin:8px 0 0}
 .shero .pod{font-weight:600}
 .sact{justify-content:center;margin:12px 0}
+.smore{justify-content:center;margin:12px 0}.smore .sec{min-height:44px}
 .ssec{scroll-margin-top:130px}
 .ssec h3{margin-top:18px}
 .ssec .sub{max-width:72ch}
@@ -400,7 +401,7 @@ td.heat .tn{display:block;font-size:.76rem;color:var(--ink);opacity:.8}
 .race .on polyline:not(.hit){stroke:var(--brand);stroke-opacity:1;stroke-width:3}
 .race .on circle{fill:var(--brand);stroke:var(--surface);stroke-width:2}
 .race .on text{fill:var(--ink);font-weight:700}
-@media print{.snav,.snext,.sact,.sumpromo,.recap .actions{display:none!important}}
+@media print{.smore,.snav,.snext,.sact,.sumpromo,.recap .actions{display:none!important}}
 @media (max-width:560px){
   table.tight th,table.tight td{padding-left:7px;padding-right:7px}
   table.tight th{white-space:normal}
@@ -427,6 +428,7 @@ td.heat .tn{display:block;font-size:.76rem;color:var(--ink);opacity:.8}
 .alist .d{color:var(--muted);font-size:.89rem}
 @media (max-width:560px){
   .secs{display:grid;grid-template-columns:repeat(4,1fr)}
+  .smore{display:flex;flex-wrap:wrap;gap:4px}.smore .sec{flex:1 1 auto;padding:8px 4px;font-size:.84rem}
   .sec{padding:8px 2px;font-size:.88rem}
   .subs{gap:2px 14px}
   .subv{font-size:.9rem}

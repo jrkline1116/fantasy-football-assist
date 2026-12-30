@@ -1,7 +1,7 @@
 // Points to Win page. Targets are saved in this browser. While the page is open it reads
 // live box scores straight from ESPN. For people who are signed in, it also reads Sleeper's stats, the way the alerts do;
 // targets are also saved to the server, which sends alerts with the page closed.
-import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=3';
+import { account, hasSession, pushState, enablePush, signInUrl } from '../account.js?v=4';
 import { evaluate, readGame, nextAlerts, fmt, DEFAULT_RULES } from './engine.js?v=4';
 import { evaluateBoth, fromSleeper } from './sleeper.js?v=3';
 import { loadPlayers, findPlayers } from './search.js?v=1';
@@ -146,7 +146,7 @@ function renderAuto(err) {
   const box = $('autoBox');
   box.hidden = !S.acct;
   if (!S.acct) return;
-  if (!S.linked) { box.innerHTML = '<a href="../app/#link">Link a league</a> and targets can be set for you.'; return; }
+  if (!S.linked) { box.innerHTML = '<a href="../app/#link=points-to-win">Link a league</a> and targets can be set for you.'; return; }
   const c = S.cfg, row = (k, on, label) => `<label class="check"><input type="checkbox" data-cfg="${k}" ${on ? 'checked' : ''}> ${label}</label>`;
   box.innerHTML = row('auto', c.auto, '<b>Set targets from my linked leagues</b>') + (c.auto ? `<p class="hint">When a matchup comes down to the last players, a target appears here right after a game ends, with your league's own scoring. ESPN and Sleeper leagues.</p>${row('both', c.both !== false, 'Include matchups where each team has 1 or 2 players left')}${c.both !== false ? whenSelect('autoWhen', c.when) : ''}${row('tie', c.tie !== false, "Tell me when it's tied")}${row('close', c.close, "Tell me when it's within 3 points (when only one team has players left)")}` : '')
     + (err ? '<p class="err" role="alert">That didn\'t save. Try again.</p>' : '');

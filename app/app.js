@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.5"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.8"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -43,6 +43,11 @@ if (!CONFIGURED) {
   });
   sb.auth.getSession().then(({ data }) => { S.session = data.session; document.documentElement.classList.toggle("in", !!data.session); if (!data.session) renderSignIn(); else loadAll(); });
 }
+// A tool page that sent someone here to add a team gets them back afterward. Kept on the device because
+// the ESPN extension finishes in a new tab. Short-lived, so an abandoned try doesn't redirect them later.
+const TOOLS = ["analyze", "ask", "box-scores", "defense", "handcuffs", "injury", "league-history", "points-to-win", "weather"];
+function setReturn(to) { try { if (TOOLS.includes(to)) localStorage.setItem("ffa-return", JSON.stringify({ to, at: Date.now() })); else localStorage.removeItem("ffa-return"); } catch { /* ignore */ } }
+function takeReturn() { try { const r = JSON.parse(localStorage.getItem("ffa-return") || "null"); localStorage.removeItem("ffa-return"); return r && TOOLS.includes(r.to) && Date.now() - r.at < 20 * 60000 ? r.to : null; } catch { return null; } }
 function readHash() {
   const h = (location.hash || "#teams").slice(1);
   const m = h.match(/^join=([A-Za-z0-9]+)/);
@@ -56,8 +61,9 @@ function readHash() {
     } catch { S.pendingEspn = { bad: true }; }
     history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; return;
   }
-  if (h === "link") { S.pendingLink = true; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; return; }
-  if (m) { S.pendingJoin = m[1]; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; }
+  const l = h.match(/^link(?:=([a-z-]+))?$/);
+  if (l) { setReturn(l[1]); S.pendingLink = true; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; return; }
+  if (m) { setReturn(null); S.pendingJoin = m[1]; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; }
   else if (y) { S.pendingYahoo = { err: y[2] ? decodeURIComponent(y[2]) : "" }; history.replaceState(null, "", location.pathname + "#teams"); S.view = "teams"; }
   else S.view = ["teams", "alerts", "report", "settings"].includes(h) ? h : "teams";
 }
@@ -804,6 +810,8 @@ async function afterLink(r, label) {
   await refresh(true);
   if (r.teamId) {
     S.activeTeam = r.teamId; localStorage.setItem("fit-team", r.teamId);
+    const back = takeReturn();
+    if (back) { try { sessionStorage.removeItem("ffa-teams"); sessionStorage.setItem("ffa-added", S.teams.find((t) => t.id === r.teamId)?.name || label); } catch { /* ignore */ } location.href = `../${back}/`; return; }
     closeDlg(); location.hash = "teams"; render();
     // show their team first; the banner on that screen offers the alert choices if everything is off
     toast(label === "Team" ? "Team added" : had ? `${label} updated` : `${label} linked`, had ? "It was already linked, so this refreshed its saved login." : "Your roster stays in sync automatically.");
@@ -1078,7 +1086,7 @@ document.addEventListener("click", async (e) => {
       case "chooseAlerts": return chooseDlg("Your alerts");
       case "allOff": return saveSetting({ ...ALL_OFF, ptw: { ...S.settings.ptw, auto: false } });
       case "quietOk": try { localStorage.setItem("fit-quiet-ok", "1"); } catch { /* ignore */ } return renderBanner();
-      case "newTeam": return newTeamDlg();
+      case "newTeam": setReturn(null); return newTeamDlg();
       case "manualTeam": return manualTeamDlg();
       case "benchOn": { t.bench_snooze_until = null; render(); bg(sb.from("user_teams").update({ bench_snooze_until: null }).eq("id", t.id)); return; }
       case "linkEspn": return espnDlg();

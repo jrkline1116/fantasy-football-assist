@@ -184,7 +184,7 @@
       ].map(([id, label, v]) => ({ id, label, views: v.filter((x) => x && x.body) })).filter((x) => x.views.length);
       const go = (id, label, cls, on) => `<button class="${cls}" data-act="sumView" data-v="${id}"${on == null ? "" : ` aria-pressed="${on}"`}>${label}</button>`;
       const tiles = (skip) => `<div class="tiles">${m.list.filter((t) => t.k !== skip).map((t) => `<button class="tile" data-act="sumTeam" data-k="${esc(t.k)}"><span class="pl num">${m.complete && t.rank === 1 ? "🏆" : t.rank}</span><span class="nm"><b>${esc(name(t.k))}</b><span class="tn">${rec(t.row.w, t.row.l, t.row.t)}${t.draft ? ` · Draft ${t.draft.grade}` : ""}</span></span></button>`).join("")}</div>`;
-      const more = `<h2>More from ${m.year}</h2><div class="secs">${S.map((x) => go(x.views[0].id, x.label, "sec")).join("")}</div>`;
+      const more = `<nav class="secs smore" aria-label="${m.year} season details">${S.map((x) => go(x.views[0].id, x.label, "sec")).join("")}</nav>`;
 
       // one team's page
       if (o.view === "teams" && o.team) return `${o.back ? "" : `<p>${go("top", "‹ League summary", "btn ghost small")}</p>`}${o.note || ""}
@@ -194,10 +194,10 @@
       const flat = S.flatMap((x) => x.views.map((v) => ({ sec: x, v })));
       const at = flat.findIndex((x) => x.v.id === o.view || x.sec.id === o.view), cur = flat[at], next = flat[at + 1];
       if (!cur) return `${hero(m)}
+        ${more}
         <div class="actions sact"><button class="btn" data-act="share">Share this summary 🔗</button></div>${o.note || ""}
         ${rows(top)}
-        <h2>Tap a team for its full stats</h2>${tiles()}
-        ${more}`;
+        <h2>Tap a team for its full stats</h2>${tiles()}`;
       return `<nav class="snav" id="snav" aria-label="Season summary sections"><div class="secs">${go("top", "‹ Summary", "sec", false)}${S.map((x) => go(x.views[0].id, x.label, "sec", x === cur.sec)).join("")}</div>
           ${cur.sec.views.length > 1 ? `<div class="subs">${cur.sec.views.map((v) => go(v.id, v.label, "subv", v === cur.v)).join("")}</div>` : ""}</nav>
         ${o.note || ""}

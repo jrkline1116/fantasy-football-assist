@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const SITE = 'https://fantasyfootballassist.com';
-const PAGES = ['/', '/app/', '/injury/', '/defense/', '/handcuffs/', '/box-scores/', '/weather/', '/points-to-win/', '/league-history/', '/guides/'];
+const PAGES = ['/', '/app/', '/injury/', '/defense/', '/handcuffs/', '/box-scores/', '/analyze/', '/ask/', '/ask/examples/', '/weather/', '/points-to-win/', '/league-history/', '/guides/'];
 const DATA_JOBS = ['update-defense.yml', 'update-handcuffs.yml'];
 const TITLE = 'Site problem';
 const LABEL = 'site-health';
@@ -30,7 +30,7 @@ export async function findProblems({ get, sb, key, jobs }) {
       return h.ok ? '' : h.problems.join('. ');
     }),
     // These answer the browser's permission check without signing in, which shows the function starts up.
-    ...['api', 'league-history'].map((f) => attempt(`Server function ${f}`, `${sb}/functions/v1/${f}`, { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'POST' } },
+    ...['api', 'ask', 'league-history'].map((f) => attempt(`Server function ${f}`, `${sb}/functions/v1/${f}`, { method: 'OPTIONS', headers: { origin: SITE, 'access-control-request-method': 'POST' } },
       async (r) => (r.status < 400 ? '' : `error ${r.status}`))),
     ...DATA_JOBS.map(async (f) => {
       // each data job retries several times a morning, so only two failures in a row count
