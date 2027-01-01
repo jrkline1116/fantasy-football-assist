@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.8"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.9"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -155,8 +155,8 @@ async function loadAll() {
   } catch (e) { showError(e); }
 }
 // New accounts start with every alert off. People pick what they want after linking a league, or in Settings.
-const ALL_OFF = { mode: "off", tx_on: false, upside: false, news: false, practice: false, waiver: false, bye: false };
-const anyOn = (s) => s.mode !== "off" || s.tx_on || s.practice !== false || s.waiver !== false || s.bye || !!s.ptw?.auto;
+const ALL_OFF = { mode: "off", tx_on: false, upside: false, news: false, practice: false, waiver: false, pickups: false, bye: false };
+const anyOn = (s) => s.mode !== "off" || s.tx_on || s.practice !== false || s.waiver !== false || s.pickups || s.bye || !!s.ptw?.auto;
 async function ensureSettings() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Phoenix";
   let { data, error } = await sb.from("user_settings").select("*").maybeSingle();
@@ -487,7 +487,7 @@ function viewAlerts() {
   return `<h2>Alert history</h2>${list}${tools}`;
 }
 const ALERTS_SHOWN = 15;
-const KIND_TAG = { ptw: "PTW", pregame: "T-", bye: "BYE", roster: "SYNC", practice: "PRAC", news: "NEWS", report: "WK", test: "TEST" };
+const KIND_TAG = { ptw: "PTW", pregame: "T-", bye: "BYE", roster: "SYNC", practice: "PRAC", news: "NEWS", report: "WK", pickup: "ADD", test: "TEST" };
 function dayLabel(ts) {
   const d = new Date(ts), today = new Date(), y = new Date(); y.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return "Today";
@@ -511,6 +511,7 @@ function alertRows(s) {
       <div class="hint">${s.mode === "impact" ? "Sent when a player is ruled out (Out, IR, suspended) or cleared to play. Skips new Questionable and Doubtful tags." : s.mode === "all" ? "Sent for every status change, including Questionable and Doubtful. This can be several a day." : "Off. You won't hear when a player's status changes."}</div></div>
     ${row(s, "news", "Injury news", `${needs}Sent when a hurt player's injury report changes, even if his status didn't. This can be several a day.`, "", off)}
     ${row(s, "upside", "Backup opportunities", `${needs}Sent when a starter is ruled out and a player of yours, or his handcuff, could get more work.`, "", off)}
+    ${row(s, "pickups", "Top 10 running back pickups", "Sent when a top 10 running back (half PPR), even one you don't have, is doubtful, ruled out or expected to miss his game, and his backup is unclaimed in one of your linked leagues. ESPN and Sleeper leagues. Comes through quiet hours.")}
     ${row(s, "tx_on", "Pre-game check", "One summary of your starters before each kickoff window. Inactive lists come out about 90 minutes before.",
       s.tx_on ? `<div class="tx"><output>T-${s.tx_minutes}</output><input type="range" min="5" max="120" step="5" value="${s.tx_minutes}" data-range="tx_minutes" aria-label="Minutes before kickoff"></div>` : "")}
     ${row(s, "practice", "Practice reports", "One evening summary on practice days: who didn't practice, was limited, or went full.")}
@@ -553,7 +554,7 @@ function viewSettings() {
   <div class="actions"><button class="btn ghost small" data-act="allOff" ${anyOn(s) ? "" : "disabled"}>Turn all of these off</button></div>
   <h2>Timing</h2>
   <div class="panel">
-    ${row(s, "quiet_on", "Quiet hours", `Ruled-out alerts, pre-game checks, bye warnings and Points to Win still come through. Everything else waits until quiet hours end. Time zone: ${esc(s.timezone)}.`,
+    ${row(s, "quiet_on", "Quiet hours", `Ruled-out alerts, top 10 running back pickups, pre-game checks, bye warnings and Points to Win still come through. Everything else waits until quiet hours end. Time zone: ${esc(s.timezone)}.`,
       `<div class="grid2" style="margin-top:10px"><div><label class="f" for="qs">From</label><input type="time" id="qs" data-time="quiet_start" value="${s.quiet_start.slice(0, 5)}"></div><div><label class="f" for="qe">Until</label><input type="time" id="qe" data-time="quiet_end" value="${s.quiet_end.slice(0, 5)}"></div></div>`)}
     ${row(s, "hold_monday", "Hold Monday news until Tuesday", "On Mondays, updates for players who already played that week wait for Tuesday morning, then arrive once with each player's latest status. Monday night players still alert live.")}
   </div>
