@@ -30,13 +30,17 @@ async function api(action, body = {}) {
   return data;
 }
 
-// Why a sign-in email didn't go out, in plain words. If sending itself failed, or the whole site is over its limit, it also tells the site owner. Same as app/app.js.
-function mailError(sb, error) {
+// Why a sign-in email didn't go out, in plain words. If sending itself failed, it also tells the site owner, and the answer says whether
+// the day's email limit is the likely cause. That limit starts over at midnight UTC, shown here in the visitor's own time. Same as app/app.js.
+async function mailError(sb, error) {
   const m = error.message ?? '';
   if (/seconds|security/i.test(m)) return 'Too many sign-in emails in a short time. Wait a minute and try again.';
   if (error.code === 'over_email_send_rate_limit' || /email rate limit|error sending/i.test(m)) {
-    sb.rpc('signin_email_failed').then(() => {}, () => {});
-    return "We can't send sign-in emails right now. Please try again later today. Tools that don't need an account still work.";
+    const capped = await Promise.race([sb.rpc('signin_email_failed').then((r) => r.data === true, () => false), new Promise((r) => setTimeout(r, 5000, false))]);
+    if (!capped) return "We couldn't send the sign-in email. Please try again in a few minutes. Tools that don't need an account still work.";
+    const now = new Date(), reset = new Date(now); reset.setUTCHours(24, 0, 0, 0);
+    const day = reset.toDateString() === now.toDateString() ? 'today' : 'tomorrow', time = reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return `We've reached today's limit for sign-in emails. Please try again after ${time} ${day}. Tools that don't need an account still work.`;
   }
   return /rate/i.test(m) ? 'Too many tries in a short time. Wait a few minutes and try again.' : m;
 }
@@ -80,7 +84,7 @@ const DO = {
   close: () => dlg.close(), again: () => SCREEN.email(), pick: () => SCREEN.pick(), sleeper: () => SCREEN.sleeper(), espn: (b) => SCREEN.espn(b.dataset.v), private: () => SCREEN.private($('#ffa-el')?.value),
   async send() {
     const email = $('#ffa-em').value.trim(), sb = await connect(), { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: url('app/') } });
-    if (error) throw new Error(mailError(sb, error));
+    if (error) throw new Error(await mailError(sb, error));
     try { localStorage.setItem('fit-email', email); } catch { /* ignore */ } SCREEN.code(email);
   },
   async verify(f) {
