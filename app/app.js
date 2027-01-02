@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.9"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.10"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -90,6 +90,20 @@ function renderSignIn(msg) {
   $("espnWaiting")?.scrollIntoView({ block: "start" });
 }
 let resendTimer = null;
+// Why a sign-in email didn't go out, in plain words. If sending itself failed, it also tells the site owner, and the answer says whether
+// the day's email limit is the likely cause. That limit starts over at midnight UTC, shown here in the visitor's own time. Same as add-league.js.
+async function mailError(sb, error) {
+  const m = error.message ?? '';
+  if (/seconds|security/i.test(m)) return 'Too many sign-in emails in a short time. Wait a minute and try again.';
+  if (error.code === 'over_email_send_rate_limit' || /email rate limit|error sending/i.test(m)) {
+    const capped = await Promise.race([sb.rpc('signin_email_failed').then((r) => r.data === true, () => false), new Promise((r) => setTimeout(r, 5000, false))]);
+    if (!capped) return "We couldn't send the sign-in email. Please try again in a few minutes. Tools that don't need an account still work.";
+    const now = new Date(), reset = new Date(now); reset.setUTCHours(24, 0, 0, 0);
+    const day = reset.toDateString() === now.toDateString() ? 'today' : 'tomorrow', time = reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return `We've reached today's limit for sign-in emails. Please try again after ${time} ${day}. Tools that don't need an account still work.`;
+  }
+  return /rate/i.test(m) ? 'Too many tries in a short time. Wait a few minutes and try again.' : m;
+}
 async function sendLink(email) {
   email = (email || $("em")?.value || "").trim();
   if (!email) return $("em")?.focus();
@@ -97,7 +111,7 @@ async function sendLink(email) {
   if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
   if (error) {
-    renderSignIn(/rate|seconds|security/i.test(error.message) ? "Too many sign-in emails in a short time. Wait a minute and try again." : error.message);
+    renderSignIn(await mailError(sb, error));
     if ($("em")) $("em").value = email;
     return;
   }
