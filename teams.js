@@ -11,7 +11,7 @@ let opening = false;
 document.addEventListener('click', async (e) => {
   const a = e.target.closest?.('a[href*="app/#link"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault(); if (opening) return; opening = true;
-  try { (await import('./add-league.js?v=2')).open(here, () => { store((s) => s.removeItem(KEY)); }); } catch (err) { console.error(err); location.href = a.href; }
+  try { (await import('./add-league.js?v=3')).open(here, () => { store((s) => s.removeItem(KEY)); }); } catch (err) { console.error(err); location.href = a.href; }
   opening = false;
 });
 

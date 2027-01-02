@@ -1,6 +1,6 @@
 /* Fantasy Injury Assist — app */
 "use strict";
-const APP_VERSION = "3.2.9"; // keep in sync with sw.js VERSION
+const APP_VERSION = "3.2.10"; // keep in sync with sw.js VERSION
 const CFG = window.FIT_CONFIG || {};
 const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-");
 const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -90,6 +90,16 @@ function renderSignIn(msg) {
   $("espnWaiting")?.scrollIntoView({ block: "start" });
 }
 let resendTimer = null;
+// Why a sign-in email didn't go out, in plain words. If sending itself failed, or the whole site is over its limit, it also tells the site owner. Same as add-league.js.
+function mailError(sb, error) {
+  const m = error.message ?? '';
+  if (/seconds|security/i.test(m)) return 'Too many sign-in emails in a short time. Wait a minute and try again.';
+  if (error.code === 'over_email_send_rate_limit' || /email rate limit|error sending/i.test(m)) {
+    sb.rpc('signin_email_failed').then(() => {}, () => {});
+    return "We can't send sign-in emails right now. Please try again later today. Tools that don't need an account still work.";
+  }
+  return /rate/i.test(m) ? 'Too many tries in a short time. Wait a few minutes and try again.' : m;
+}
 async function sendLink(email) {
   email = (email || $("em")?.value || "").trim();
   if (!email) return $("em")?.focus();
@@ -97,7 +107,7 @@ async function sendLink(email) {
   if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
   if (error) {
-    renderSignIn(/rate|seconds|security/i.test(error.message) ? "Too many sign-in emails in a short time. Wait a minute and try again." : error.message);
+    renderSignIn(mailError(sb, error));
     if ($("em")) $("em").value = email;
     return;
   }
